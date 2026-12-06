@@ -274,6 +274,20 @@ int main(void)
     }
     um_free(u);
     free(l); free(r);
+    /* the amp envelope's RELEASE all the way up: the note still sounds a second after the key (a release cut short
+       was a bug in SUPER GEMEIN - this keeps it from coming back) */
+    {
+        um_t *w = um_new(SR); load(w, 0);
+        um_param(w, P_AE_S, 127.0f); um_param(w, P_AE_R, 127.0f);   /* (0..127) */
+        static float l[SR], r[SR];
+        um_render(w, l, r, SR / 10); um_note_on(w, 60, 0.8f); um_render(w, l, r, SR / 2); um_note_off(w, 60);
+        um_render(w, l, r, SR); um_render(w, l, r, SR / 10);
+        double s2 = 0; for (int k = 0; k < SR / 10; k++) s2 += l[k] * l[k] + r[k] * r[k];
+        double rms = sqrt(s2 / (SR / 5));
+        printf("release max: %.4f rms a second after the key\n", rms);
+        CHECK(rms > 0.001, "VCA ENV RELEASE at max: silent a second after the key (%.5f)", rms);
+        um_free(w);
+    }
     printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }
