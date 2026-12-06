@@ -140,6 +140,9 @@ struct um {
     double arp_off_at;
     float level;
     int mono_note;
+    unsigned char kcount[128];   /* how often a key is down: a DAW may start a note again before ending it */
+    unsigned kagain[128];   /* when it came again (the old note-off follows at once, in a DAW) */
+    unsigned keyclock;
 };
 
 /* ------------------------------------------------------------------ parameters --- */
@@ -294,7 +297,8 @@ static void held_remove(um_t *u, int note)
         if (u->held[i] == note) { memmove(&u->held[i], &u->held[i + 1], sizeof(int) * (size_t)(u->nheld - i - 1)); u->nheld--; return; }
 }
 
-void um_note_on(um_t *u, int note, float vel)
+static void um_note_off_k(um_t *u, int note);
+static void um_note_on_k(um_t *u, int note, float vel)
 {
     if (note < 0 || note > 127) return;
     u->sustained[note] = 0;
@@ -322,7 +326,7 @@ void um_note_on(um_t *u, int note, float vel)
     play_on(u, note, vel, mode == PM_POLY || u->nheld == 1 || mode == PM_RETRIG);
 }
 
-void um_note_off(um_t *u, int note)
+static void um_note_off_k(um_t *u, int note)
 {
     if (note < 0 || note > 127) return;
     if (u->sus) { u->sustained[note] = 1; return; }
@@ -361,6 +365,7 @@ void um_offline(um_t *u, int on) { if (u->offline != on) { u->offline = on; set_
 
 void um_all_off(um_t *u)
 {
+    memset(u->kcount, 0, sizeof u->kcount);
     u->nheld = 0; u->nlatched = 0; u->arp_running = 0; u->narp_playing = 0; u->mono_note = -1;
     memset(u->sustained, 0, sizeof u->sustained);
     for (int i = 0; i < UM_MAXVOICES; i++) {
@@ -709,6 +714,7 @@ static inline float read_modern(const voice_t *v, int o, float ph)
 
 void um_render(um_t *u, float *L, float *R, int n)
 {
+    u->keyclock += (unsigned)n;
     const float dt = 1.0f / u->sr;
     const int os = u->os;
     const int modern = (int)u->p[P_OSCMODE] == MODE_MODERN;
@@ -874,3 +880,23 @@ float um_env_now(const um_t *u, int env)
 }
 float um_lfo_now(const um_t *u, int l) { return u->lfo_v[l & 1]; }
 int um_arp_step(const um_t *u) { return arp_on(u) && u->nlatched ? (int)(((u->arp_step % 16) + 16) % 16) : -1; }
+
+/* the same note again before its end (a DAW's next chord sharing a note, its note-on before the old note-off): the key
+   counts twice, and the old note-off does not cut the new note (in the arpeggio or a voice) */
+void um_note_on(um_t *u, int note, float vel)
+{
+    if (vel <= 0.0f) { um_note_off(u, note); return; }
+    if (note < 0 || note > 127) { um_note_on_k(u, note, vel); return; }
+    int k_ = (note);
+    if (u->kcount[k_] > 0) u->kagain[k_] = u->keyclock;
+    if (u->kcount[k_] < 255) u->kcount[k_]++;
+    um_note_on_k(u, note, vel);
+}
+void um_note_off(um_t *u, int note)
+{
+    if (note < 0 || note > 127) { um_note_off_k(u, note); return; }
+    int k_ = (note);
+    if (u->kcount[k_] > 1 && u->keyclock - u->kagain[k_] < 1024u) { u->kcount[k_]--; return; }
+    u->kcount[k_] = 0;
+    um_note_off_k(u, note);
+}
