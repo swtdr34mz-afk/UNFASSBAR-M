@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.4.9
 - Tests: the amp envelope's longest release is checked on every build. <!-- no-announce -->
 
 ## 0.4.8
