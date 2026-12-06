@@ -81,9 +81,9 @@ void UmProcessor::setupRemote()
     remote.addParam("lfo1_rate", "LFO 1 Rate", "PERFORM");
     remote.addAction("alloff", "All Off", "PERFORM", [this] { panicRequest = 1; }, K::pad);
     remote.setPresetHooks([this](int d) {
-                              const int n = getNumPrograms();
+                              const int n = numPatches();
                               if (n > 0)
-                                  setCurrentProgram((juce::jlimit(0, n - 1, program) + d + n) % n);
+                                  loadPatch((juce::jlimit(0, n - 1, program) + d + n) % n);
                           },
                           [this] { return getProgramName(program); });
     remote.start();
@@ -239,8 +239,16 @@ juce::String UmProcessor::programCategory(int index) const
 
 void UmProcessor::setCurrentProgram(int index)
 {
-    if (index < 0 || index >= getNumPrograms()) return;
+    /* from the host: the program it already shows is no change (it echoes its own value back, after a state too) */
+    if (index < 0 || index >= UM_NPRESETS || index == getCurrentProgram()) return;
+    loadPatch(index);
+}
+
+void UmProcessor::loadPatch(int index)
+{
+    if (index < 0 || index >= numPatches()) return;
     program = index;
+    if (index < UM_NPRESETS) hostProgram = index;
     comparing = false;
     std::vector<float> v;
     programValues(index, v);
@@ -282,7 +290,7 @@ void UmProcessor::toggleCompare()
 const juce::String UmProcessor::getProgramName(int index)
 {
     if (index >= 0 && index < UM_NPRESETS) return UM_PRESETS[index].name;
-    if (index >= UM_NPRESETS && index < getNumPrograms()) return userPresets[(size_t)(index - UM_NPRESETS)].name;
+    if (index >= UM_NPRESETS && index < numPatches()) return userPresets[(size_t)(index - UM_NPRESETS)].name;
     return {};
 }
 
@@ -360,6 +368,8 @@ void UmProcessor::getStateInformation(juce::MemoryBlock &dest)
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
+    xml->setAttribute("hostProgram", hostProgram);
+    xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiPalette", uiPalette.load());
     xml->setAttribute("soundVersion", SOUND_VERSION);
@@ -370,7 +380,14 @@ void UmProcessor::setStateInformation(const void *data, int size)
 {
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
-    program = juce::jlimit(0, getNumPrograms() - 1, xml->getIntAttribute("program", 1));
+    program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
+    hostProgram = juce::jlimit(0, UM_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < UM_NPRESETS ? program : 0));
+    if (program < UM_NPRESETS) hostProgram = program;
+    /* a user patch: found by its name (the folder may have changed since) */
+    auto savedName = xml->getStringAttribute("patchName");
+    if (savedName.isNotEmpty() && program >= UM_NPRESETS && patchName(program) != savedName)
+        for (int i = UM_NPRESETS; i < numPatches(); i++)
+            if (patchName(i) == savedName) { program = i; break; }
     uiScale.store((float)juce::jlimit(0.25, 1.2, xml->getDoubleAttribute("uiScale", (double)lastScale())));
     uiPalette.store(juce::jlimit(0, 1, xml->getIntAttribute("uiPalette", lastPalette())));
     {

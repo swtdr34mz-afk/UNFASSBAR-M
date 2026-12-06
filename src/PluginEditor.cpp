@@ -239,7 +239,7 @@ bool Display::refresh()
     auto &P = S.proc;
     juce::uint32 now = juce::Time::getMillisecondCounter();
     juce::String s;
-    s << (int)S.sect << ":" << S.page << ":" << P.getCurrentProgram() << ":" << (P.edited() ? 1 : 0) << (P.comparing ? 1 : 0);
+    s << (int)S.sect << ":" << S.page << ":" << P.currentPatch() << ":" << (P.edited() ? 1 : 0) << (P.comparing ? 1 : 0);
     if (S.message.isNotEmpty() && now - S.messageAt < 1900) s << "|m" << S.message << S.message2;
     if (S.lastTouched >= 0 && now - S.touchedAt < 1600) s << "|t" << S.lastTouched << "=" << P.value(S.lastTouched);
     if (auto *pg = S.currentPage()) for (int k = 0; k < 4; k++) if (pg->p[k] >= 0) s << "," << P.value(pg->p[k]);
@@ -435,7 +435,7 @@ void Display::paint(juce::Graphics &g)
     const float W = 720.0f, H = r.getHeight() / sx;
     juce::uint32 now = juce::Time::getMillisecondCounter();
     const Page *pg = S.currentPage();
-    int prog = P.getCurrentProgram();
+    int prog = P.currentPatch();
     juce::String pname = P.getProgramName(prog);
     /* the top line: where it is, the sound */
     g.setFont(F.text(24.0f));
@@ -613,7 +613,7 @@ void Shell::choosePatch(juce::Component *near)
     juce::PopupMenu m;
     juce::StringArray cats;
     for (int i = 0; i < UM_NPRESETS; i++) cats.addIfNotAlreadyThere(UM_PRESETS[i].category);
-    int cur = proc.getCurrentProgram();
+    int cur = proc.currentPatch();
     for (auto &c : cats) {
         juce::PopupMenu sub;
         for (int i = 0; i < UM_NPRESETS; i++)
@@ -629,15 +629,15 @@ void Shell::choosePatch(juce::Component *near)
     juce::Component::SafePointer<Shell> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near), [self](int r) {
         if (self == nullptr || r <= 0) return;
-        self->proc.setCurrentProgram(r - 1);
+        self->proc.loadPatch(r - 1);
         self->lastTouched = -1;
     });
 }
 
 void Shell::stepPatch(int d)
 {
-    int n = proc.getNumPrograms();
-    proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
+    int n = proc.numPatches();
+    proc.loadPatch(((proc.currentPatch() + d) % n + n) % n);
     lastTouched = -1;
 }
 
@@ -666,7 +666,7 @@ void Shell::startWrite()
     auto *d = paletteOpen() ? &palette.display : &panel.display;
     auto b = getLocalArea(d, d->getLocalBounds());
     nameEntry->setBounds(juce::Rectangle<int>(b.getX(), b.getBottom() + 14, b.getWidth(), 76).constrainedWithin(getLocalBounds()));
-    juce::String nm = proc.getProgramName(proc.getCurrentProgram());
+    juce::String nm = proc.getProgramName(proc.currentPatch());
     nameEntry->setText(nm == "INIT SOUND" ? "" : nm, false);
     nameEntry->setVisible(true);
     nameEntry->toFront(true);

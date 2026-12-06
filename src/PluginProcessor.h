@@ -31,9 +31,16 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 12.0; }
 
-    int getNumPrograms() override { return UM_NPRESETS + (int)userPresets.size(); }
-    int getCurrentProgram() override { return program; }
+    /* the host sees the factory patches only: its program list keeps its length when the user writes a patch
+       (a longer list than the host knows made it pull the patch back to the last factory one) */
+    int getNumPrograms() override { return UM_NPRESETS; }
+    int getCurrentProgram() override { return program < UM_NPRESETS ? program : hostProgram; }
     void setCurrentProgram(int index) override;
+    /* all patches, the user's too (the panel's list) */
+    int numPatches() const { return UM_NPRESETS + (int)userPresets.size(); }
+    int currentPatch() const { return program; }
+    juce::String patchName(int index) { return getProgramName(index); }
+    void loadPatch(int index);
     const juce::String getProgramName(int index) override;
     void changeProgramName(int, const juce::String &) override {}
 
@@ -82,7 +89,7 @@ private:
     std::vector<std::atomic<float> *> raw;
     float sent[UM_NPARAM];
     std::vector<float> scratch, stored, edits;
-    int program = 1;
+    int program = 1, hostProgram = 1;
     juce::CriticalSection stateLock;
     juce::SpinLock uiLock;
     struct UiEvent { int note; float vel; };
