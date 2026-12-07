@@ -196,7 +196,7 @@ void Palette::layout(float width, float height)
                          F(P_LFO(l, 5), "humanize"), L(P_LFO(l, 6), "sync", OFFON) } });
     secs.push_back({ "ARP", { L(P_AR_MODE, "mode", { "off", "normal", "one shot", "hold" }), Sl(P_AR_SYNC, "clock source", P_AR_CLOCK, "clock"),
                      F(P_AR_BPM, "speed"), Sl(P_AR_PATTERN, "pattern", P_AR_DIR, "direction"), F(P_AR_RANGE, "range") } });
-    secs.push_back({ "GLOBAL", { L(P_VOICES, "voices", { "8", "16" }), L(P_QUALITY, "quality", { "eco 2x", "high 4x", "ultra 8x" }) } });
+    secs.push_back({ "GLOBAL", { L(P_VOICES, "voices", { "8", "16" }), L(P_QUALITY, "quality", { "eco 2x", "high 4x", "ultra 8x" }), F(P_VCM, "vcm") } });
 
     /* the sections into rows (as wide as the window lets them), each row spread to fill its width */
     const float avail = w - 2 * SIDE;

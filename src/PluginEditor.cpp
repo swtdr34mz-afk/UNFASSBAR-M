@@ -557,11 +557,13 @@ Shell::Shell(UmProcessor &p) : proc(p), palette(*this), panel(*this)
     palette.layout(PanelView::W, PanelView::H);
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
-    zoom.setSections(panel.zoomSections());
+    refreshZoom();
     setSize(layoutW(), layoutH());
     zoom.resized();
     startTimerHz(30);
 }
+
+void Shell::refreshZoom() { zoom.setSections(swtd::HelpSettings::zoom() ? panel.zoomSections() : std::vector<szoom::Section>()); }
 
 void Shell::setPalette(bool open)
 {
@@ -727,7 +729,7 @@ std::vector<Page> Shell::pages(Sect s) const
     case S_VCA:
         add("VCA > Main", P_A_ENVAMT, P_A_VELO, P_PAN, -1, G_ENV_VCA);
         add("VCA > Pan Mod", P_PAN_MSRC, P_PAN_MAMT, -1, -1, G_ENV_VCA);
-        add("VCA > Global", P_VOICES, P_QUALITY, P_VOLUME, -1, G_NONE);
+        add("VCA > Global", P_VOICES, P_QUALITY, P_VOLUME, P_VCM, G_NONE);
         break;
     case S_ARP:
         add("ARP > Main", P_AR_MODE, P_AR_SYNC, P_AR_BPM, P_AR_CLOCK, G_ARP);
@@ -798,7 +800,9 @@ UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
     addAndMakeVisible(help);
-    help.place(0.835f, 0.07f, 0.013f);
+    help.withZoom();
+    help.onChange = [this] { shell.refreshZoom(); };
+    placeHelp();
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -827,9 +831,12 @@ void UmEditor::fitLayout()
 
 UmEditor::~UmEditor() { UmProcessor::rememberUi(proc.uiScale.load(), proc.uiPalette.load()); }
 
+/* the "?": right beside the PHONE button, the same place in every plugin */
+void UmEditor::placeHelp() { help.placeBesidePhone({2200.0f, 78.0f, 116.0f, 28.0f}, (float)shell.layoutW(), (float)shell.layoutH()); }
+
 void UmEditor::resized()
 {
-    help.place(0.835f, 0.07f, 0.013f);
+    placeHelp();
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
     if (ready) proc.uiScale.store(s);

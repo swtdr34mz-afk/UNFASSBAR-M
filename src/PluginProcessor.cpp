@@ -69,6 +69,7 @@ void UmProcessor::setupRemote()
     for (auto [id, label] : {std::pair{"vcf_cutoff", "Cutoff"}, {"vcf_res", "Resonance"}, {"vcf_envamt", "Env Amount"}, {"vcf_key", "Keytrack"},
                              {"dfilter_cutoff", "D-Filter"}, {"dfilter_res", "D-Filter Res"}})
         remote.addParam(id, label, "FILTER");
+    remote.addParam("vcm", "VCM", "FILTER");
     for (auto [id, label] : {std::pair{"vcfenv_a", "F Attack"}, {"vcfenv_d", "F Decay"}, {"vcfenv_s", "F Sustain"}, {"vcfenv_r", "F Release"},
                              {"vcaenv_a", "A Attack"}, {"vcaenv_d", "A Decay"}, {"vcaenv_s", "A Sustain"}, {"vcaenv_r", "A Release"}})
         remote.addParam(id, label, "ENVELOPES");

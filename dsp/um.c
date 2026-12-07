@@ -12,6 +12,7 @@
  * reaches the analogue filter's saturation from about level 75; the ASIC bug wraps the oscillators' sum when their
  * levels add up past 128. */
 #include "um.h"
+#include "swtd_vcm.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -121,6 +122,8 @@ struct um {
     int sus, sustained[128];
     float bendv, wheel, breath, atouch, bright;
     voice_t v[UM_MAXVOICES];
+    swtd_vcm_card_t vcm[UM_MAXVOICES * 2];   /* VCM: a card per voice and oscillator */
+    float vcm_at;
     long age;
     float last_pitch;
     int last_voice;
@@ -173,6 +176,7 @@ um_t *um_new(float sr)
     um_tables_init();
     um_t *u = (um_t *)calloc(1, sizeof(um_t));
     if (!u) return 0;
+    swtd_vcm_make(u->vcm, UM_MAXVOICES, 2, swtd_vcm_seed("unfassbar-m"), 0.0f);   /* (VCM off: neutral cards) */
     u->seed = 0x4D1C0DEu;
     u->bright = 0.5f;
     u->last_pitch = 60.0f;
@@ -599,14 +603,18 @@ static void voice_lfos(um_t *u, voice_t *v, float dt)
 static void voice_control(um_t *u, voice_t *v, float dtb)
 {
     const float *P = u->ps;
+    /* VCM: this voice's card (made again only when the amount changes) */
+    if (u->p[P_VCM] != u->vcm_at) { u->vcm_at = u->p[P_VCM]; swtd_vcm_make(u->vcm, UM_MAXVOICES, 2, swtd_vcm_seed("unfassbar-m"), u->p[P_VCM] / 127.0f); }
+    const swtd_vcm_card_t *vc = &u->vcm[(v - u->v) * 2];
+    const float dtE = dtb / vc[0].env;   /* (its envelopes a shade quicker or slower) */
     /* the VCF envelope waits out its DELAY (a key let go before: straight to its release) */
     float fe;
     if (v->fdelay > 0.0f && v->gate) { v->fdelay -= dtb; fe = v->fe.lvl; }
-    else { v->fdelay = 0.0f; fe = adsr_tick(&v->fe, P[P_FE_A], P[P_FE_D], P[P_FE_S], P[P_FE_R], dtb, v->gate); }
+    else { v->fdelay = 0.0f; fe = adsr_tick(&v->fe, P[P_FE_A], P[P_FE_D], P[P_FE_S], P[P_FE_R], dtE, v->gate); }
     voice_lfos(u, v, dtb);
-    float ae = adsr_tick(&v->ae, P[P_AE_A], P[P_AE_D], P[P_AE_S], P[P_AE_R], dtb, v->gate);
-    float we = wenv_tick(u, &v->we, dtb, v->gate);
-    float fr = fenv_tick(u, &v->fr, dtb, v->gate);
+    float ae = adsr_tick(&v->ae, P[P_AE_A], P[P_AE_D], P[P_AE_S], P[P_AE_R], dtE, v->gate);
+    float we = wenv_tick(u, &v->we, dtE, v->gate);
+    float fr = fenv_tick(u, &v->fr, dtE, v->gate);
     for (int l = 0; l < UM_NLFO; l++) {
         float d = u->p[P_LFO(l, 3)];
         v->fade[l] = d < 0.5f ? 1.0f : clampf(v->fade[l] + dtb / (0.02f * powf(300.0f, d / 127.0f)), 0, 1);
@@ -630,7 +638,7 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
     int modern = (int)u->p[P_OSCMODE] == MODE_MODERN;
     for (int o = 0; o < 2; o++) {
         int B = P_OSC(o, 0);
-        float semis = v->pitch + v->uni + P[B + OP_OCT] * 12.0f + P[B + OP_SEMI] + P[B + OP_DETUNE] / 64.0f +
+        float semis = v->pitch + v->uni + vc[o].cents * 0.01f + P[B + OP_OCT] * 12.0f + P[B + OP_SEMI] + P[B + OP_DETUNE] / 64.0f +
                       u->bendv * P[B + OP_BEND] + pitch_semis(P[B + OP_PM_AMT]) * src[(int)u->p[B + OP_PM_SRC]] * ctl[(int)u->p[B + OP_PM_CTRL]];
         float hz = clampf(mtof(semis), 1.0f, 0.45f * u->osr);
         float ndt = hz / u->osr;
@@ -673,13 +681,13 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
     /* the analogue filter: cutoff in semitones (the hardware's scale: 50 is C6, 1046.5 Hz, where it rings at resonance
        80), its envelope by ENV AMT plus VELOCITY times the key's velocity, KEYTRACK 63 a full 1:1 about C3, the
        modulation, CC 74 around the knob */
-    float semis = P[P_CUTOFF] + 34.0f + (P[P_F_ENVAMT] + P[P_F_VELO] * v->vel) / 64.0f * 96.0f * fe +
+    float semis = P[P_CUTOFF] + 34.0f + vc[0].cutoff * 12.0f + (P[P_F_ENVAMT] + P[P_F_VELO] * v->vel) / 64.0f * 96.0f * fe +
                   P[P_F_KEY] / 63.0f * ((float)v->note - 60.0f) + P[P_F_MAMT] / 64.0f * 72.0f * src[(int)u->p[P_F_MSRC]] * ctl[(int)u->p[P_F_MCTRL]] +
                   (u->bright - 0.5f) * 72.0f;
     float fhz = clampf(mtof(clampf(semis, 0.0f, 150.0f)), 10.0f, juce_min(21000.0f, 0.42f * u->osr));
     v->gc0 = v->gc > 0 ? v->gc : 1.0f - expf(-2.0f * PI_F * fhz / u->osr);
     v->gc = 1.0f - expf(-2.0f * PI_F * fhz / u->osr);
-    v->kres = 1.66f * clampf(P[P_RES] / 127.0f, 0, 1);
+    v->kres = 1.66f * clampf(P[P_RES] / 127.0f + vc[0].reso, 0, 1);
     /* the digital filter (12 dB, state variable, before the analogue one): its own cutoff and resonance, one modulation;
        it never self-oscillates */
     v->dftype = (int)u->p[P_DF_TYPE];
@@ -691,7 +699,7 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
     }
     /* the VCA */
     v->gain0 = v->gain;
-    v->gain = ae * P[P_A_ENVAMT] / 127.0f * velf(P[P_A_VELO], v->vel);
+    v->gain = ae * P[P_A_ENVAMT] / 127.0f * velf(P[P_A_VELO], v->vel) * vc[0].level;
     v->pan0 = v->pan;
     v->pan = clampf((P[P_PAN] + P[P_PAN_MAMT] * src[(int)u->p[P_PAN_MSRC]]) / 64.0f + v->unipan, -1, 1);
 }

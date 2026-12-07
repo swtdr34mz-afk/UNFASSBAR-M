@@ -265,6 +265,7 @@ private:
 class Shell : public juce::Component, private juce::Timer
 {
 public:
+    void refreshZoom();   /* Section zoom on / off (the ?): the sections' tabs shown or not */
     explicit Shell(UmProcessor &p);
     ~Shell() override;
     UmProcessor &proc;
@@ -318,6 +319,7 @@ class UmEditor : public juce::AudioProcessorEditor
 public:
     explicit UmEditor(UmProcessor &);
     ~UmEditor() override;
+    void placeHelp();
     void resized() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0b0b0d)); }
     um_ui::Shell &getShell() { return shell; }

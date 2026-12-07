@@ -59,6 +59,7 @@ enum {
     P_L2_RATE, P_L2_SHAPE, P_L2_CLOCK, P_L2_DELAY, P_L2_SYMM, P_L2_HUMAN, P_L2_SYNC,   /* LFO 2 */
     P_PLAYMODE, P_UNI_DETUNE,                                   /* poly, mono, unison */
     P_AR_MODE, P_AR_SYNC, P_AR_BPM, P_AR_CLOCK, P_AR_PATTERN, P_AR_DIR, P_AR_RANGE,   /* ARP */
+    P_VCM,                                                      /* VCM: each voice card its own small character (0: off) */
     P_INSTRUMENT,                                               /* (from here: the instrument's, not the sound's) */
     P_VOICES = P_INSTRUMENT, P_QUALITY, P_VOLUME,
     UM_NPARAM
