@@ -154,6 +154,7 @@ static void build(void)
     }
     CHO(P_PLAYMODE, "play_mode", "PLAY MODE", "Play Mode", PLAYM, 4, PM_POLY);
     INT(P_UNI_DETUNE, "unison_detune", "UNISON DETUNE", "Uni Detune", 0, 127, 24);
+    INT(P_VCM, "vcm", "VCM", "VCM", 0, 127, 0);
     CHO(P_AR_MODE, "arp_mode", "ARP MODE", "Mode", AMODES, 4, AM_OFF);
     CHO(P_AR_SYNC, "arp_sync", "ARP CLOCK SOURCE", "Clock Src", ASYNCS, 2, AS_HOST);
     INT(P_AR_BPM, "arp_bpm", "ARP SPEED", "BPM", 40, 300, 120);
