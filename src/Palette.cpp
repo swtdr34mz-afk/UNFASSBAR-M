@@ -44,6 +44,7 @@ void PFader::paint(juce::Graphics &g)
     juce::Rectangle<float> cr(t.getCentreX() - um_art::CAP_CX + jx, y - um_art::CAP_CY, um_art::CAP_W, um_art::CAP_H);
     juce::Graphics::ScopedSaveState ss(g);
     if (tilt != 0.0f) g.addTransform(juce::AffineTransform::rotation(tilt, cr.getCentreX(), cr.getCentreY()));
+    g.setOpacity(1.0f);   /* (an image takes the last colour's alpha: the part must not be see-through) */
     g.drawImage(img, cr, juce::RectanglePlacement::stretchToFit);
     if (hs % 4u == 1u) {
         juce::ColourGradient p(Colour(0x1cffffff), cr.getCentreX(), cr.getY() + 18.0f, Colour(0x00ffffff), cr.getCentreX() + 12.0f, cr.getY() + 18.0f, true);
