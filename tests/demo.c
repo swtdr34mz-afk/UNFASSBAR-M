@@ -396,5 +396,34 @@ int main(void)
     }
     #undef NOTE
 
+    /* MPE: a note's own bend and slide (on its channel) move that note only; another channel leaves it alone; with
+       MPE off a bend on any channel moves every note, as before */
+    {
+        const int n_ = 24000;
+        float *l1 = malloc(sizeof(float) * n_), *r1 = malloc(sizeof(float) * n_), *l2 = malloc(sizeof(float) * n_), *r2 = malloc(sizeof(float) * n_);
+        double res[4] = { 0, 0, 0, 0 };
+        for (int t = 0; t < 4; t++) {
+            for (int pass = 0; pass < 2; pass++) {
+                um_t *w = um_new(SR); load(w, 0);
+                um_mpe(w, t < 3);
+                um_note_on_ch(w, 60, 0.8f, 3);
+                if (pass) {
+                    if (t == 0) { um_bend_ch(w, 0.5f, 2); um_slide(w, 2, 0.0f); }
+                    if (t == 1) um_bend_ch(w, 0.5f, 3);
+                    if (t == 2) um_slide(w, 3, 0.0f);
+                    if (t == 3) um_bend_ch(w, 0.5f, 2);
+                }
+                for (int i = 0; i < n_; i += 256) um_render(w, (pass ? l2 : l1) + i, (pass ? r2 : r1) + i, n_ - i < 256 ? n_ - i : 256);
+                um_free(w);
+            }
+            for (int i = 0; i < n_; i++) res[t] += fabs((double)l1[i] - l2[i]);
+        }
+        printf("  MPE: other channel %.6f, own bend %.2f, own slide %.2f, MPE off %.2f\n", res[0], res[1], res[2], res[3]);
+        if (!(res[0] < 1e-6)) { printf("FAIL: MPE: another channel moved the note\n"); fails++; }
+        if (!(res[1] > 1.0)) { printf("FAIL: MPE: the note's own bend did nothing\n"); fails++; }
+        if (!(res[2] > 0.1)) { printf("FAIL: MPE: the note's own slide did nothing\n"); fails++; }
+        if (!(res[3] > 1.0)) { printf("FAIL: MPE off: a bend should move every note\n"); fails++; }
+        free(l1); free(r1); free(l2); free(r2);
+    }
     return fails ? 1 : 0;
 }

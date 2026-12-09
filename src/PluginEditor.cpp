@@ -628,9 +628,12 @@ void Shell::choosePatch(juce::Component *near)
             sub.addItem(UM_NPRESETS + i + 1, programNumber(UM_NPRESETS + i) + "  " + proc.userPresets[(size_t)i].name, true, UM_NPRESETS + i == cur);
         m.addSubMenu("USER", sub);
     }
+    m.addSeparator();
+    m.addItem(900000, "MPE (each note its own bend, pressure, slide)", true, proc.mpeOn.load());
     juce::Component::SafePointer<Shell> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near), [self](int r) {
         if (self == nullptr || r <= 0) return;
+        if (r == 900000) { self->proc.mpeOn = !self->proc.mpeOn.load(); return; }
         self->proc.loadPatch(r - 1);
         self->lastTouched = -1;
     });
