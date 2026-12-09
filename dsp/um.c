@@ -112,6 +112,8 @@ typedef struct {
     float lph[UM_NLFO], lval[UM_NLFO], lsh[UM_NLFO], lr0[UM_NLFO], lr1[UM_NLFO], lmul[UM_NLFO];   /* its own LFOs */
     float dfs1, dfs2, dfg, dfk;          /* the digital filter: its state, its coefficients */
     int dftype;
+    int ch;                              /* MPE: its channel; its own bend, pressure, slide (around 0) */
+    float mbend, mpress, mslide;
 } voice_t;
 
 struct um {
@@ -121,6 +123,8 @@ struct um {
     int held[NHELD], nheld;
     int sus, sustained[128];
     float bendv, wheel, breath, atouch, bright;
+    int mpe, note_ch;                    /* MPE on; the channel of the note being started */
+    float ch_bend[17], ch_press[17], ch_slide[17];   /* MPE: each channel's last (slide: around 0) */
     voice_t v[UM_MAXVOICES];
     swtd_vcm_card_t vcm[UM_MAXVOICES * 2];   /* VCM: a card per voice and oscillator */
     float vcm_at;
@@ -207,6 +211,13 @@ static void voice_start(um_t *u, voice_t *v, int note, float vel, int retrig, fl
     v->note = note;
     v->vel = vel;
     v->gate = 1;
+    {   /* MPE: a note on its own channel starts with that channel's bend, pressure and slide */
+        const int c_ = u->note_ch, own_ = u->mpe && c_ >= 2 && c_ <= 16;
+        v->ch = c_;
+        v->mbend = own_ ? u->ch_bend[c_] : 0.0f;
+        v->mpress = own_ ? u->ch_press[c_] : 0.0f;
+        v->mslide = own_ ? u->ch_slide[c_] : 0.0f;
+    }
     v->age = ++u->age;
     v->uni = uni;
     v->unipan = unipan;
@@ -630,16 +641,16 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
     float src[NMS], ctl[NMC];
     src[MS_OFF] = 0; src[MS_LFO1] = v->lval[0] * v->fade[0]; src[MS_LFO2] = v->lval[1] * v->fade[1];
     src[MS_VCFENV] = fe; src[MS_VCAENV] = ae; src[MS_WAVEENV] = we; src[MS_FREEENV] = fr; src[MS_VELO] = v->vel;
-    src[MS_KEY] = ((float)v->note - 60.0f) / 64.0f; src[MS_WHEEL] = u->wheel; src[MS_ATOUCH] = u->atouch;
+    src[MS_KEY] = ((float)v->note - 60.0f) / 64.0f; src[MS_WHEEL] = u->wheel; src[MS_ATOUCH] = u->mpe && v->ch >= 2 ? v->mpress : u->atouch;
     src[MS_BEND] = u->bendv; src[MS_BREATH] = u->breath;
-    ctl[MC_MAX] = 1; ctl[MC_WHEEL] = u->wheel; ctl[MC_ATOUCH] = u->atouch; ctl[MC_VELO] = v->vel; ctl[MC_BREATH] = u->breath;
+    ctl[MC_MAX] = 1; ctl[MC_WHEEL] = u->wheel; ctl[MC_ATOUCH] = u->mpe && v->ch >= 2 ? v->mpress : u->atouch; ctl[MC_VELO] = v->vel; ctl[MC_BREATH] = u->breath;
     ctl[MC_FREEENV] = fr; ctl[MC_LFO2] = src[MS_LFO2];
 
     int modern = (int)u->p[P_OSCMODE] == MODE_MODERN;
     for (int o = 0; o < 2; o++) {
         int B = P_OSC(o, 0);
         float semis = v->pitch + v->uni + vc[o].cents * 0.01f + P[B + OP_OCT] * 12.0f + P[B + OP_SEMI] + P[B + OP_DETUNE] / 64.0f +
-                      u->bendv * P[B + OP_BEND] + pitch_semis(P[B + OP_PM_AMT]) * src[(int)u->p[B + OP_PM_SRC]] * ctl[(int)u->p[B + OP_PM_CTRL]];
+                      (u->bendv * P[B + OP_BEND] + (u->mpe && v->ch >= 2 ? v->mbend * 48.0f : 0.0f)) + pitch_semis(P[B + OP_PM_AMT]) * src[(int)u->p[B + OP_PM_SRC]] * ctl[(int)u->p[B + OP_PM_CTRL]];
         float hz = clampf(mtof(semis), 1.0f, 0.45f * u->osr);
         float ndt = hz / u->osr;
         v->dt0[o] = v->dt0[o] < 0 ? ndt : v->dt[o];
@@ -683,7 +694,7 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
        modulation, CC 74 around the knob */
     float semis = P[P_CUTOFF] + 34.0f + vc[0].cutoff * 12.0f + (P[P_F_ENVAMT] + P[P_F_VELO] * v->vel) / 64.0f * 96.0f * fe +
                   P[P_F_KEY] / 63.0f * ((float)v->note - 60.0f) + P[P_F_MAMT] / 64.0f * 72.0f * src[(int)u->p[P_F_MSRC]] * ctl[(int)u->p[P_F_MCTRL]] +
-                  (u->bright - 0.5f) * 72.0f;
+                  (u->mpe && v->ch >= 2 ? v->mslide : u->bright - 0.5f) * 72.0f;   /* (MPE: the note's own slide) */
     float fhz = clampf(mtof(clampf(semis, 0.0f, 150.0f)), 10.0f, juce_min(21000.0f, 0.42f * u->osr));
     v->gc0 = v->gc > 0 ? v->gc : 1.0f - expf(-2.0f * PI_F * fhz / u->osr);
     v->gc = 1.0f - expf(-2.0f * PI_F * fhz / u->osr);
@@ -907,4 +918,31 @@ void um_note_off(um_t *u, int note)
     if (u->kcount[k_] > 1 && u->keyclock - u->kagain[k_] < 1024u) { u->kcount[k_]--; return; }
     u->kcount[k_] = 0;
     um_note_off_k(u, note);
+}
+
+/* ------------------------------------------------------------------------------------ MPE --- */
+void um_mpe(um_t *u, int on) { u->mpe = on ? 1 : 0; }
+void um_note_on_ch(um_t *u, int note, float vel, int ch)
+{
+    u->note_ch = ch >= 0 && ch <= 16 ? ch : 0;
+    um_note_on(u, note, vel);
+    u->note_ch = 0;                      /* (what the arp starts later is nobody's channel) */
+}
+void um_bend_ch(um_t *u, float x, int ch)
+{
+    if (!u->mpe || ch < 2 || ch > 16) { um_bend(u, x); return; }
+    u->ch_bend[ch] = x < -1 ? -1 : x > 1 ? 1 : x;
+    for (int k = 0; k < UM_MAXVOICES; k++) if (u->v[k].ch == ch) u->v[k].mbend = u->ch_bend[ch];
+}
+void um_pressure_ch(um_t *u, float x, int ch)
+{
+    if (!u->mpe || ch < 2 || ch > 16) { um_pressure(u, x); return; }
+    u->ch_press[ch] = x < 0 ? 0 : x > 1 ? 1 : x;
+    for (int k = 0; k < UM_MAXVOICES; k++) if (u->v[k].ch == ch) u->v[k].mpress = u->ch_press[ch];
+}
+void um_slide(um_t *u, int ch, float x)
+{
+    if (!u->mpe || ch < 2 || ch > 16) return;
+    u->ch_slide[ch] = (x < 0 ? 0 : x > 1 ? 1 : x) - 0.5f;
+    for (int k = 0; k < UM_MAXVOICES; k++) if (u->v[k].ch == ch) u->v[k].mslide = u->ch_slide[ch];
 }

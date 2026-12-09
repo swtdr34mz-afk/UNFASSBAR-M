@@ -141,6 +141,15 @@ float um_env_now(const um_t *u, int env);       /* 0 VCF, 1 VCA, 2 WAVE, 3 FREE 
 float um_lfo_now(const um_t *u, int l);         /* -1..1 */
 int um_arp_step(const um_t *u);                 /* -1: off */
 
+
+/* MPE: with it on, channels 2..16 are the notes' own - a note's bend (48 semitones), pressure and slide (CC 74) come
+   on its channel; channel 1 stays for everything */
+void um_mpe(um_t *u, int on);
+void um_note_on_ch(um_t *u, int note, float vel, int ch);   /* ch: 1..16 (0: none) */
+void um_bend_ch(um_t *u, float v, int ch);
+void um_pressure_ch(um_t *u, float v, int ch);
+void um_slide(um_t *u, int ch, float v);
+
 #ifdef __cplusplus
 }
 #endif

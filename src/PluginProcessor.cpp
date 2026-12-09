@@ -162,16 +162,19 @@ void UmProcessor::uiNote(int note, float vel)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void UmProcessor::handleMidi(const juce::MidiMessage &m)
 {
-    if (m.isNoteOn()) { um_note_on(engine, m.getNoteNumber(), m.getFloatVelocity()); midiActivity.store(1); }
+    const int ch = m.getChannel();
+    um_mpe(engine, mpeOn.load() ? 1 : 0);
+    if (m.isNoteOn()) { um_note_on_ch(engine, m.getNoteNumber(), m.getFloatVelocity(), ch); midiActivity.store(1); }
     else if (m.isNoteOff()) um_note_off(engine, m.getNoteNumber());
-    else if (m.isPitchWheel()) um_bend(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f);
-    else if (m.isChannelPressure()) um_pressure(engine, (float)m.getChannelPressureValue() / 127.0f);
+    else if (m.isPitchWheel()) um_bend_ch(engine, (float)(m.getPitchWheelValue() - 8192) / 8192.0f, ch);
+    else if (m.isChannelPressure()) um_pressure_ch(engine, (float)m.getChannelPressureValue() / 127.0f, ch);
     else if (m.isAftertouch()) um_pressure(engine, (float)m.getAfterTouchValue() / 127.0f);
     else if (m.isController()) {
         int cc = m.getControllerNumber(), v = m.getControllerValue();
         if (cc == 1) um_modwheel(engine, (float)v / 127.0f);
         else if (cc == 2) um_breath(engine, (float)v / 127.0f);
         else if (cc == 64) um_sustain(engine, v >= 64);
+        else if (cc == 74 && mpeOn.load() && ch >= 2) um_slide(engine, ch, (float)v / 127.0f);   /* (MPE slide: that note's) */
         else if (cc == 74) um_brightness(engine, (float)v / 127.0f);   /* (around the cutoff knob: never holds it) */
         else if (cc == 121) { um_bend(engine, 0); um_modwheel(engine, 0); um_pressure(engine, 0); um_brightness(engine, 0.5f); }
         else if (cc == 120 || cc == 123) um_all_off(engine);
@@ -372,6 +375,7 @@ void UmProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("hostProgram", hostProgram);
     xml->setAttribute("patchName", patchName(program));
     xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("mpe", mpeOn.load());
     xml->setAttribute("uiPalette", uiPalette.load());
     xml->setAttribute("soundVersion", SOUND_VERSION);
     copyXmlToBinary(*xml, dest);
@@ -382,6 +386,7 @@ void UmProcessor::setStateInformation(const void *data, int size)
     std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
+    mpeOn.store(xml->getBoolAttribute("mpe", false));
     hostProgram = juce::jlimit(0, UM_NPRESETS - 1, xml->getIntAttribute("hostProgram", program < UM_NPRESETS ? program : 0));
     if (program < UM_NPRESETS) hostProgram = program;
     /* a user patch: found by its name (the folder may have changed since) */

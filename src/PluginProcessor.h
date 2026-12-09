@@ -68,6 +68,7 @@ public:
     void setValueGesture(int i, float v);     /* (with the host told: a click, a step) */
 
     std::atomic<int> panicRequest{0};
+    std::atomic<bool> mpeOn{false};            /* MPE: each note its own bend, pressure and slide (saved with the project) */
     std::atomic<float> uiScale{0.5f};          /* the window's size, saved with the project and for the next one */
     std::atomic<int> uiPalette{0};             /* the fader page instead of the panel */
     static float lastScale();
