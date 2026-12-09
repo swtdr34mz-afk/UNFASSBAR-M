@@ -325,7 +325,7 @@ void Palette::paint(juce::Graphics &g)
             auto r = head;
             b.setColour(C_INK); b.drawRoundedRectangle(r, 8.0f, 3.5f);
             b.setFont(Fonts::get().heading(84.0f));
-            b.setColour(Colour(0xffe8392a)); b.drawSingleLineText("M", (int)(r.getX() + 26), (int)(r.getCentreY() + 30));
+            b.setColour(Colour(0xffe8392a)); b.drawSingleLineText("///", (int)(r.getX() + 26), (int)(r.getCentreY() + 30));
             b.setFont(Fonts::get().heading(30.0f));
             b.setColour(C_INK); b.drawSingleLineText("U N F A S S B A R", (int)(r.getX() + 110), (int)(r.getCentreY() + 2));
             b.setFont(Fonts::get().print(18.0f));
