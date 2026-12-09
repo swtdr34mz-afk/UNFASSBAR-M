@@ -132,7 +132,7 @@ void PanelView::build()
     auto blink = [] { return ((juce::Time::getMillisecondCounter() / 300) & 1) ? 1.0f : 0.45f; };
 
     /* ---------------------------------------------------------------- the top: the name */
-    text(66, 118, "M", 100.0f, C_RED, 0, 2, -0.02f);
+    text(66, 118, "///", 100.0f, C_RED, 0, 2, -0.02f);   /* our own mark (the SWTDR34MZ tag), no maker's model letter */
     text(178, 76, "U N F A S S B A R", 30.0f, C_INK, 0, 1, 0.0f);
     text(178, 110, "w a v e t a b l e   s y n t h e s i z e r", 19.0f, C_INK, 0, 0, 0.0f);
 
