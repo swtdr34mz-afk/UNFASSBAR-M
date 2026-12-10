@@ -3,6 +3,7 @@
  * Copyright (C) 2026 swtdr34mz (UNFASSBAR M) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwtdWelcome.h"
 #include <cmath>
 
 /* ------------------------------------------------------------------------------- parameters --- */
@@ -20,7 +21,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout UmProcessor::createLayout()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     std::vector<float> def((size_t)UM_NPARAM);
-    um_preset_values(1, def.data());          /* (a new instance opens with the first sound after INIT) */
+    um_preset_values(0, def.data());          /* (a new instance opens with the INIT PATCH) */
     for (int i = 0; i < UM_NPARAM; i++) {
         const um_param_t *d = um_param_info(i);
         juce::ParameterID id{ d->id, 1 };
@@ -50,9 +51,10 @@ UmProcessor::UmProcessor()
     for (auto &e : envShown) e.store(0);
     for (auto &w : waveShown) w.store(0);
     engine = um_new(44100.0f);
-    program = 1;
+    program = 0;
     uiScale.store(lastScale());
     uiPalette.store(lastPalette());
+    keepLegacyBank();
     loadUserPresets();
     snapshotStored();
     setupRemote();
@@ -320,11 +322,37 @@ static void upgradeSound(int from, const std::function<bool(int, float &)> &get,
         }
 }
 
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had the plugin before keeps the old bank,
+ * written once as their own into the Legacy folder (new players start without it). Their own are never touched. */
+void UmProcessor::keepLegacyBank()
+{
+    bool usedBefore = settingsFile().existsAsFile() || presetFolder().getParentDirectory().isDirectory();
+    if (!welcome::firstRun("UNFASSBAR M", usedBefore))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    std::vector<float> v((size_t)UM_NPARAM);
+    for (int k = 0; k < UM_NLEGACY; k++) {
+        um_legacy_values(k, v.data());
+        juce::XmlElement xml("UNFASSBARMSOUND");
+        xml.setAttribute("name", juce::String(UM_LEGACY[k].name));
+        xml.setAttribute("version", 1);
+        for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(um_param_info(i)->id, (double)v[(size_t)i]);
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(UM_LEGACY[k].name) + ".unfassbar");
+        if (!f.existsAsFile())
+            xml.writeTo(f);
+    }
+}
+
 void UmProcessor::loadUserPresets()
 {
     userPresets.clear();
     auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.unfassbar");
     files.sort();
+    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.unfassbar");
+    old.sort();
+    files.addArray(old);   /* (the old bank after the player's own) */
     std::vector<float> def((size_t)UM_NPARAM);
     um_preset_values(0, def.data());
     for (auto &f : files)
