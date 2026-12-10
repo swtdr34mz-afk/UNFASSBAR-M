@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- [minor] A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - WELLENSALAT PAD (pad), WAVE PIANO (poly) and RESO BASS (bass). UNFASSBAR M is an instrument to learn, not a preset dispenser
+
+## 0.6.0
+- A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - WELLENSALAT PAD (pad), WAVE PIANO (poly) and RESO BASS (bass). UNFASSBAR M is an instrument to learn, not a preset dispenser
 - Already had UNFASSBAR M? Your own programs stay right where they are, and the old factory programs are kept for you in Programs/Legacy
 - New players get a short welcome card on the first start: start from INIT, learn from the SIGNATURE sounds, share your best sound on Discord - the Preset of the Month ships in the next update
 
