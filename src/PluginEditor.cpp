@@ -813,6 +813,21 @@ UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
         if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
         return f;
     });
+    if (welcome::pending("UNFASSBAR M")) {
+        welcome::Card::Info wi;
+        wi.plugin = "UNFASSBAR M";
+        wi.title = "UNFASSBAR M";
+        wi.glow = juce::Colour(0xff2fe3ff);
+        for (int i = 1; i < UM_NPRESETS && i <= 3; i++)
+            { juce::String n(UM_PRESETS[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<UmEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 /* the window at the size kept for it */
@@ -839,6 +854,8 @@ void UmEditor::placeHelp() { help.placeBesidePhone({2200.0f, 78.0f, 116.0f, 28.0
 
 void UmEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     placeHelp();
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));

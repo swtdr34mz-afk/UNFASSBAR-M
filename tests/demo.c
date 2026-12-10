@@ -36,7 +36,7 @@ static void wav(const char *path, const float *l, const float *r, int n)
 static void load(um_t *u, int preset)
 {
     float v[UM_NPARAM];
-    um_preset_values(preset, v);
+    um_legacy_values(preset, v);
     for (int i = 0; i < P_INSTRUMENT; i++) um_param(u, i, v[i]);
 }
 
@@ -81,6 +81,7 @@ static float above(const float *x, int n, float f)
 
 int main(void)
 {
+    CHECK(UM_NPRESETS == 4, "factory: INIT + 3 SIGNATURE");
 #if defined(__SSE__) || defined(__x86_64__)
     _mm_setcsr(_mm_getcsr() | 0x8040);
 #endif
@@ -93,7 +94,7 @@ int main(void)
 
     /* every factory sound */
     double cpu_worst = 0;
-    for (int p = 0; p < UM_NPRESETS; p++) {
+    for (int p = 0; p < UM_NLEGACY; p++) {
         um_all_off(u);
         load(u, p);
         um_transport(u, 120, 0, 0);
@@ -109,12 +110,12 @@ int main(void)
         double cpu = secs / 4.0 * 100.0;
         if (cpu > cpu_worst) cpu_worst = cpu;
         stats_t s = stats(l, r, SR * 3);
-        printf("  %2d %-16s peak %.2f  rms %.3f  cpu %.1f %%\n", p, UM_PRESETS[p].name, s.peak, s.rms, cpu);
-        CHECK(!s.nan, "%s: NaN", UM_PRESETS[p].name);
-        CHECK(s.rms > 0.01f, "%s: (almost) silent, rms %.4f", UM_PRESETS[p].name, s.rms);
-        CHECK(s.peak < 0.99f, "%s: clips, peak %.2f", UM_PRESETS[p].name, s.peak);
+        printf("  %2d %-16s peak %.2f  rms %.3f  cpu %.1f %%\n", p, UM_LEGACY[p].name, s.peak, s.rms, cpu);
+        CHECK(!s.nan, "%s: NaN", UM_LEGACY[p].name);
+        CHECK(s.rms > 0.01f, "%s: (almost) silent, rms %.4f", UM_LEGACY[p].name, s.rms);
+        CHECK(s.peak < 0.99f, "%s: clips, peak %.2f", UM_LEGACY[p].name, s.peak);
         char path[96];
-        snprintf(path, sizeof path, "out/%02d-%s.wav", p, UM_PRESETS[p].name);
+        snprintf(path, sizeof path, "out/%02d-%s.wav", p, UM_LEGACY[p].name);
         for (char *c = path + 4; *c; c++) if (*c == ' ') *c = '_';
         wav(path, l, r, N);
     }
@@ -292,12 +293,12 @@ int main(void)
        with the same keys on the new patch alone, so a patch that rings on by design does not count */
     {
         static float hl[1024], hr[1024], hv[UM_NPARAM];
-        for (int k = 0; k < UM_NPRESETS; k++) {
-            int k2 = (k + 1) % UM_NPRESETS;
+        for (int k = 0; k < UM_NLEGACY; k++) {
+            int k2 = (k + 1) % UM_NLEGACY;
             double res[2];
             for (int pass = 0; pass < 2; pass++) {
                 um_t *w = um_new(SR);
-                um_preset_values(pass ? k2 : k, hv);
+                um_legacy_values(pass ? k2 : k, hv);
                 for (int i = 0; i < UM_NPARAM; i++) um_param(w, i, hv[i]);
                 double s2 = 0;
                 int total = SR / 10 + (pass ? 0 : SR / 10) + SR / 20 + SR * 12 + SR / 10;
@@ -305,7 +306,7 @@ int main(void)
                     if (step == 0) { int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; um_render(w, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 1) { um_note_on(w, 60, 0.8f); um_note_on(w, 64, 0.8f); int M = SR / 10; while (M > 0) { int m = M > 1024 ? 1024 : M; um_render(w, hl, hr, m); M -= m; t += m; } continue; }
                     if (step == 2) {
-                        if (!pass) { um_preset_values(k2, hv); for (int i = 0; i < UM_NPARAM; i++) um_param(w, i, hv[i]); }
+                        if (!pass) { um_legacy_values(k2, hv); for (int i = 0; i < UM_NPARAM; i++) um_param(w, i, hv[i]); }
                         int M = SR / 20; while (M > 0) { int m = M > 1024 ? 1024 : M; um_render(w, hl, hr, m); M -= m; t += m; }
                         um_note_off(w, 60); um_note_off(w, 64);
                         continue;
@@ -337,7 +338,7 @@ int main(void)
         static float fl[64], fr[64], pv[UM_NPARAM];
         for (int it = 0; it < 120; it++) {
             um_t *w = um_new(48000.0f);
-            um_preset_values(it % UM_NPRESETS, pv);
+            um_legacy_values(it % UM_NLEGACY, pv);
             for (int i = 0; i < UM_NPARAM; i++) um_param(w, i, it >= 30 ? RNDV(i) : pv[i]);
             NOTE(48); NOTE(55); NOTE(60); NOTE(64);
             for (int b = 0; b < 48000 / 64; b++) {
@@ -365,7 +366,7 @@ int main(void)
         const char *worstWhat = "";
         for (unsigned e = 0; e < sizeof evs / sizeof evs[0]; e++) {
             um_t *w = um_new(48000.0f);
-            um_preset_values(0, pv);
+            um_legacy_values(0, pv);
             pv[evs[e].p] = evs[e].from;
             for (int i = 0; i < UM_NPARAM; i++) um_param(w, i, pv[i]);
             NOTE(48); NOTE(55); NOTE(60);

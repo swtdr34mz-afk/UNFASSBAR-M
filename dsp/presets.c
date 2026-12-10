@@ -157,7 +157,7 @@ static const um_set_t S_TOYBOX[] = {   /* a music box in 8 bits: the classic squ
     W1(0, 62, 0), W2(40, 20, 0), { O1(OCT), 1 }, { O2(OCT), 2 }, { P_MIX_O1, 64 }, { P_MIX_O2, 40 }, { P_CUTOFF, 78 },
     AENV(0, 74, 0, 70), E };
 
-const um_preset_t UM_PRESETS[] = {
+const um_preset_t UM_LEGACY[] = {
     { "INIT SOUND", "Init", S_INIT },
     { "WELLENSALAT PAD", "Pad", S_MWPAD },
     { "GLASS CHOIR", "Pad", S_GLASSCHOIR },
@@ -194,11 +194,27 @@ const um_preset_t UM_PRESETS[] = {
     { "FM ZAP", "FX", S_ZAP },
     { "TOY BOX", "FX", S_TOYBOX },
 };
-const int UM_NPRESETS = (int)(sizeof UM_PRESETS / sizeof UM_PRESETS[0]);
+const int UM_NLEGACY = (int)(sizeof UM_LEGACY / sizeof UM_LEGACY[0]);
 
-void um_preset_values(int i, float *out)
+void um_legacy_values(int i, float *out)
 {
     for (int p = 0; p < UM_NPARAM; p++) out[p] = (float)um_param_info(p)->def;
-    if (i < 0 || i >= UM_NPRESETS) return;
-    for (const um_set_t *s = UM_PRESETS[i].set; s->p >= 0; s++) out[s->p] = s->v;
+    if (i < 0 || i >= UM_NLEGACY) return;
+    for (const um_set_t *s = UM_LEGACY[i].set; s->p >= 0; s++) out[s->p] = s->v;
+}
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (WELLENSALAT PAD pad, WAVE PIANO poly, RESO BASS bass) -
+ * the rest is the player's to make. LEGACY (UM_LEGACY): the old bank, kept as their own programs for players who had it
+ * (written once to a Legacy folder), for the MPC and the tests. */
+const um_preset_t UM_PRESETS[] = {
+    { "INIT PATCH", "Init", S_INIT },
+    { "WELLENSALAT PAD", "SIGNATURE", S_MWPAD },
+    { "WAVE PIANO", "SIGNATURE", S_WAVEPIANO },
+    { "RESO BASS", "SIGNATURE", S_RESOBASS },
+};
+const int UM_NPRESETS = 4;
+static const int UM_PICK[4] = {0, 1, 8, 13};
+void um_preset_values(int i, float *out)
+{
+    um_legacy_values(UM_PICK[i < 0 || i >= 4 ? 0 : i], out);
 }
