@@ -50,6 +50,7 @@ public:
     /* the user's own sounds: files in Documents/UNFASSBAR M/Sounds, after the factory ones */
     struct UserPreset { juce::String name; std::vector<float> v; };
     std::vector<UserPreset> userPresets;
+    std::vector<juce::String> userCategories;   /* the subfolder each one is in ("" = none) */
     static juce::File presetFolder();
     void loadUserPresets();
     void keepLegacyBank();

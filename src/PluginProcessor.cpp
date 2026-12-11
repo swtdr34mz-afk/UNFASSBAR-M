@@ -2,6 +2,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (UNFASSBAR M) */
 #include "PluginProcessor.h"
+#include "SwtdPresets.h"
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
@@ -348,11 +349,9 @@ void UmProcessor::keepLegacyBank()
 void UmProcessor::loadUserPresets()
 {
     userPresets.clear();
-    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.unfassbar");
-    files.sort();
-    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.unfassbar");
-    old.sort();
-    files.addArray(old);   /* (the old bank after the player's own) */
+    userCategories.clear();
+    /* every subfolder is a category (Bass, Pads ...); loose files first, the old bank (Legacy) last */
+    auto files = swtd::presets::files(presetFolder(), "*.unfassbar");
     std::vector<float> def((size_t)UM_NPARAM);
     um_preset_values(0, def.data());
     for (auto &f : files)
@@ -368,6 +367,7 @@ void UmProcessor::loadUserPresets()
                          [&](int p, float &v) { if (!xml->hasAttribute(um_param_info(p)->id)) return false; v = u.v[(size_t)p]; return true; },
                          [&](int p, float v) { u.v[(size_t)p] = juce::jlimit(um_param_min(p), um_param_max(p), v); });
             userPresets.push_back(std::move(u));
+            userCategories.push_back(swtd::presets::categoryOf(f, presetFolder()));
         }
 }
 
