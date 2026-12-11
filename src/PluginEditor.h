@@ -14,6 +14,7 @@
  * click beside it or on its name again: back. FADERS swaps the panel for a fader page with every parameter at once. */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
