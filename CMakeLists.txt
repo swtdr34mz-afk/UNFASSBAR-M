@@ -61,7 +61,10 @@ juce_add_plugin(UnfassbarM
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     LV2URI "https://github.com/swtdr34mz-afk/UNFASSBAR-M"
-    MICROPHONE_PERMISSION_ENABLED FALSE)
+    MICROPHONE_PERMISSION_ENABLED FALSE
+    # the standalone's Audio/MIDI settings have a "Bluetooth MIDI" button; without this text macOS kills the app
+    BLUETOOTH_PERMISSION_ENABLED TRUE
+    BLUETOOTH_PERMISSION_TEXT "UNFASSBAR-M uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
 set(UM_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png)
 juce_add_binary_data(UMData SOURCES ${UM_DATA})
