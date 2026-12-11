@@ -804,6 +804,7 @@ UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     setResizable(true, true);
     shell.onLayout = [this] { fitLayout(); };
     fitLayout();
+    help.withManual(kManual, juce::String::fromUTF8("UNFASSBAR M"));
     addAndMakeVisible(help);
     help.withZoom();
     help.onChange = [this] { shell.refreshZoom(); };
