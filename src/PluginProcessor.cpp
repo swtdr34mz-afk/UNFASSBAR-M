@@ -6,6 +6,7 @@
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String umValueText(int i, float v)
@@ -96,7 +97,7 @@ void UmProcessor::setupRemote()
 
 static juce::File settingsFile()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("UNFASSBAR M").getChildFile("settings.xml");
+    return swtd::folder::of("UNFASSBAR M").getChildFile("settings.xml");
 }
 float UmProcessor::lastScale()
 {
@@ -303,7 +304,7 @@ const juce::String UmProcessor::getProgramName(int index)
 
 juce::File UmProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("UNFASSBAR M").getChildFile("Sounds");
+    return swtd::folder::of("UNFASSBAR M").getChildFile("Sounds");
 }
 
 /* sounds saved by 0.1.x: the cutoff's scale moved (50 is now C6, as on the hardware), PLAY got MONO RETRIG and MONO
