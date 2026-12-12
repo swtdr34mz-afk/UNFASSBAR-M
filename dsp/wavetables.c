@@ -3,7 +3,7 @@
 /* The wavetables: 96 of them, this plugin's own, in twelve families of eight - RESO (a resonant filter swept
  * through a saw or a square), PULSE (pulse widths), SYNC (hard-synced slaves), VOX (vowels), ORGAN (drawbars),
  * METAL (clustered partials sliding up), FM, PD (phase distortion), FOLD (wavefolding), DIGITAL (spectra morphing
- * the way the old digital tables did), STACK (harmonics added one by one), COMB (moving notches). Each table:
+ * the way the old digital tables did), STACK (harmonics added one by one), COMB (a comb filter's delay swept: moving notches or peaks). Each table:
  * 61 waves (0..60), then triangle, square and sawtooth (61, 62, 63).
  *
  * A wave is made once as 64 harmonics (sine and cosine parts) and kept twice: for MODERN as seven band-limited
@@ -82,12 +82,13 @@ static int make(int tbl, float t, float *x, spec_t *s)
         case 3: pw = 0.5f - 0.45f * t * t; break;
         default: pw = 0.5f - 0.46f * t; break;
         }
+        if (v == 7) pw = 0.5f;
         for (int h = 1; h <= NH; h++) {
             float a = 2.0f / (PI_F * (float)h) * sinf(PI_F * (float)h * pw);
-            if (v == 4) a = 0.6f * a + 0.4f * (h == 1 ? 0.9f : 0.0f) + 0.25f / (float)h;              /* with a saw under it */
+            if (v == 4) a *= 1.0f + 4.0f * expf(-((float)h - 9.0f) * ((float)h - 9.0f) / 6.0f);           /* through a fixed formant */
             if (v == 5) a *= 1.0f / sqrtf(1.0f + powf((float)h / (4.0f + 40.0f * (1.0f - t)), 4.0f)); /* darkening as it narrows */
             if (v == 6) a += 2.0f / (PI_F * (float)h) * sinf(PI_F * (float)h * (0.5f - 0.2f * t)) * 0.7f; /* two pulses */
-            if (v == 7) a *= (h & 1) ? 1.0f : t;                                                       /* a square opening up */
+            if (v == 7) a = (h & 1) ? 4.0f / (PI_F * (float)h) * (1.0f - 0.5f * t) : 2.0f / (PI_F * (float)h) * t; /* square into saw */
             s->a[h - 1] = a;
         }
         return 0;
@@ -110,7 +111,7 @@ static int make(int tbl, float t, float *x, spec_t *s)
         static const float F[5][3] = { { 800, 1150, 2900 }, { 400, 1700, 2600 }, { 280, 2250, 2900 }, { 450, 800, 2830 }, { 325, 700, 2530 } };
         static const float G[3] = { 1.0f, 0.6f, 0.35f };
         static const int ORDER[8][5] = { { 0, 1, 2, 3, 4 }, { 0, 3, 4, 3, 0 }, { 2, 1, 0, 3, 4 }, { 4, 3, 0, 1, 2 },
-                                         { 0, 2, 0, 2, 0 }, { 3, 4, 3, 4, 3 }, { 1, 0, 1, 0, 1 }, { 4, 0, 2, 1, 3 } };
+                                         { 0, 2, 0, 2, 0 }, { 3, 2, 3, 2, 3 }, { 1, 0, 1, 0, 1 }, { 4, 0, 2, 1, 3 } };
         float f0 = 90.0f * powf(1.6f, (float)(v % 4) * 0.5f);
         float pos = t * 4.0f;
         int i0 = (int)floorf(pos); if (i0 > 3) i0 = 3;
@@ -128,22 +129,42 @@ static int make(int tbl, float t, float *x, spec_t *s)
         }
         return 0;
     }
-    case 4: {   /* ORGAN: three registrations of nine drawbars, blended in turn */
+    case 4: {   /* ORGAN: four drawbar registrations per table, pulled in turn; the character by variant */
         static const int HR[9] = { 1, 2, 3, 4, 6, 8, 10, 12, 16 };
-        float bars[3][9];
-        for (int r = 0; r < 3; r++)
-            for (int j = 0; j < 9; j++) {
-                float q = rnd01(seed + (uint32_t)(r * 31 + j));
-                bars[r][j] = j == 0 || j == 1 ? 0.5f + 0.5f * q : q * q * (r == 2 ? 1.0f : 0.8f);
-            }
-        float pos = t * 2.0f;
-        int i0 = pos >= 1.0f ? 1 : 0;
+        static const char *const REG[8][4] = {
+            { "880000000", "888000000", "888880000", "888888888" },   /* 1 pulled out bar by bar */
+            { "800000000", "080000000", "000800000", "000000080" },   /* 2 one flute walking up */
+            { "868000000", "806000004", "800000888", "008000080" },   /* 3 jazz, gospel, whistle */
+            { "838000000", "006800000", "000000568", "000000008" },   /* 4 tibia to piccolo */
+            { "880000000", "880000000", "880000000", "880000000" },   /* 5 percussion dying away */
+            { "800000000", "888000000", "808080800", "008008008" },   /* 6 combo organ (odd overtones) */
+            { "806040300", "868060400", "888886666", "888888888" },   /* 7 principal into full mixture */
+            { "888000000", "888800000", "888800008", "888888888" } }; /* 8 overdriven, with leakage */
+        float pos = t * 3.0f;
+        int i0 = (int)floorf(pos); if (i0 > 2) i0 = 2;
         float k = smooth(pos - (float)i0);
+        float amp[NH + 1];
+        memset(amp, 0, sizeof amp);
         for (int j = 0; j < 9; j++) {
-            float a = bars[i0][j] + (bars[i0 + 1][j] - bars[i0][j]) * k;
-            s->b[HR[j] - 1] += a / sqrtf((float)HR[j]);
+            int l0 = REG[v][i0][j] - '0', l1 = REG[v][i0 + 1][j] - '0';
+            float a0 = l0 ? powf(10.0f, (float)(l0 - 8) * 0.15f) : 0.0f, a1 = l1 ? powf(10.0f, (float)(l1 - 8) * 0.15f) : 0.0f;
+            float a = a0 + (a1 - a0) * k;
+            if (v == 5) { for (int o = 1; HR[j] * o <= NH; o += 2) amp[HR[j] * o] += a / (float)o; }   /* each bar a soft square */
+            else amp[HR[j]] += a;
         }
-        if (v >= 4) for (int h = 5; h <= NH; h += 2) s->b[h - 1] += 0.04f * t * (float)(v - 3) / (float)h;   /* key click and leakage */
+        if (v == 4) { float pc = (1.0f - t) * (1.0f - t); amp[3] += 1.2f * pc; amp[2] += 0.3f * pc; }    /* the percussion's third */
+        if (v == 7) {   /* leakage, then a drive rising: made in time */
+            for (int h = 1; h <= NH; h++) amp[h] += 0.01f * t * rnd01(seed + (uint32_t)h);
+            float g = 1.0f + t * 6.0f, nrm = 0;
+            for (int h = 1; h <= NH; h++) nrm += amp[h];
+            for (int n = 0; n < GL; n++) {
+                float y = 0;
+                for (int h = 1; h <= NH; h++) if (amp[h] != 0.0f) y += amp[h] * SIN_T[(h * n) & (GL - 1)];
+                x[n] = tanhf(g * y / nrm * 1.5f);
+            }
+            return 1;
+        }
+        for (int h = 1; h <= NH; h++) s->b[h - 1] = amp[h];
         return 0;
     }
     case 5: {   /* METAL: clusters of partials sliding up through the spectrum */
@@ -184,7 +205,8 @@ static int make(int tbl, float t, float *x, spec_t *s)
             case 3: y = sinf(2.0f * PI_F * p * (1.0f + t * 14.0f)) * (1.0f - fabsf(2.0f * p - 1.0f)); break;
             case 4: y = sinf(2.0f * PI_F * p * (1.0f + t * 14.0f)) * (p < 0.5f ? 1.0f : 0.0f); break;
             case 5: { float q = powf(p, 1.0f + t * 5.0f); y = sinf(2.0f * PI_F * q); break; }
-            case 6: { float q = p < d ? p / d * 0.5f : 0.5f + (p - d) / (1.0f - d) * 0.5f; y = sinf(PI_F * q) * 2.0f - 1.27f; break; }
+            case 6: { float sp = p < 0.5f ? p : p - 0.5f, ph = clampf(sp / d, 0, 1) * 0.5f;           /* sine into square */
+                      y = -cosf(2.0f * PI_F * ((p < 0.5f ? 0.0f : 0.5f) + ph)); break; }
             default: y = sinf(2.0f * PI_F * p * (1.0f + t * 10.0f)) * clampf(3.0f * (1.0f - fabsf(2.0f * p - 1.0f)), 0, 1); break;
             }
             x[n] = y;
@@ -233,22 +255,37 @@ static int make(int tbl, float t, float *x, spec_t *s)
             int use = 1;
             if (v == 1) use = h & 1;
             if (v == 2) use = h == 1 || !(h & 1);
-            float slope = v == 3 ? 1.0f / sqrtf((float)h) : v == 4 ? 1.0f : 1.0f / (float)h;
-            if (v == 5) slope = 1.0f / (float)h * (1.0f + 0.8f * sinf((float)h * 0.9f));
+            float slope = v == 3 ? 1.0f / sqrtf((float)h) : 1.0f / (float)h;
+            if (v == 5) slope = 1.0f / sqrtf((float)h);
             float on = clampf(n - (float)h + 1.0f, 0, 1);
             if (v == 6) on = rnd01(seed + (uint32_t)h) < t ? 1.0f : 0.0f;
-            if (v == 7) on = clampf(n - (float)h + 1.0f, 0, 1) * ((h % 3) ? 1.0f : 0.2f);
-            s->b[h - 1] = use ? slope * on * (v == 4 ? 0.35f : 1.0f) : 0.0f;
+            if (v == 4) slope += 0.6f * clampf(1.0f - fabsf(n - (float)h) / 2.0f, 0, 1);   /* the newest ones ringing out */
+            if (v == 5) on = clampf((float)h - ((float)NH + 1.0f - n) + 1.0f, 0, 1);   /* from the top down */
+            if (v == 7) { int pr = h == 1 || h == 2; for (int d = 2; d * d <= h && h > 2; d++) { if (h % d == 0) { pr = 0; break; } pr = 1; }
+                          if (h == 3) pr = 1;
+                          on = pr ? clampf(n - (float)h + 1.0f, 0, 1) : 0.0f; }               /* primes only */
+            s->b[h - 1] = use ? slope * on : 0.0f;
         }
         return 0;
     }
-    default: {  /* COMB: notches moving through a saw (or a square) */
-        int sq = v & 1;
-        float d = 0.03f + t * (0.15f + 0.08f * (float)(v / 2));
-        float depth = 0.6f + 0.1f * (float)(v / 2);
+    default: {  /* COMB: a comb filter's delay swept through a wave - notches (feed-forward) or peaks (feedback) */
+        static const float D0[8] = { 0.02f, 0.05f, 0.03f, 0.50f, 0.03f, 0.02f, 0.25f, 0.02f };
+        static const float D1[8] = { 0.50f, 0.45f, 0.50f, 0.03f, 0.40f, 0.50f, 0.04f, 0.90f };
+        float D = D0[v] + (D1[v] - D0[v]) * t;
         for (int h = 1; h <= NH; h++) {
-            float base = sq ? ((h & 1) ? 1.0f / (float)h : 0.25f / (float)h) : 1.0f / (float)h;
-            s->b[h - 1] = base * (1.0f - depth + depth * (0.5f + 0.5f * cosf(2.0f * PI_F * (float)h * d)));
+            float base = v == 1 ? ((h & 1) ? 1.0f / (float)h : 0.0f) : v == 4 ? 1.0f / sqrtf((float)h)
+                       : v == 6 ? 2.0f / (PI_F * (float)h) * fabsf(sinf(PI_F * (float)h * 0.25f)) : 1.0f / (float)h;
+            float c = cosf(2.0f * PI_F * (float)h * D), sn = sinf(2.0f * PI_F * (float)h * D), m;
+            if (v == 2 || v == 3 || v == 6) {           /* feedback: resonant peaks */
+                float g = v == 3 ? -0.8f : v == 6 ? 0.9f : 0.8f;
+                m = 1.0f / sqrtf((1.0f - g * c) * (1.0f - g * c) + g * g * sn * sn) * (1.0f - fabsf(g));
+            } else {                                    /* feed-forward: notches */
+                float g = v == 5 ? -0.95f : 0.95f;               /* (5: notches on the harmonics, a saw into a square) */
+                m = sqrtf((1.0f + g * c) * (1.0f + g * c) + g * g * sn * sn) * 0.5f;
+                if (v == 4) { float c2 = cosf(3.0f * PI_F * (float)h * D), s2 = sinf(3.0f * PI_F * (float)h * D);
+                              m *= sqrtf((1.0f + g * c2) * (1.0f + g * c2) + g * g * s2 * s2) * 0.5f; }
+            }
+            s->b[h - 1] = base * m;
         }
         return 0;
     }
