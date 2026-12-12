@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 0.6.5
 - Wavetables reworked: ORGAN 1-8 are now eight different organs (drawbars pulled in turn, a walking flute, percussion, combo, church mixture, overdrive) and COMB 1-8 really sweep (moving notches and resonant peaks). PULSE 5, PULSE 8, PD 7, STACK 5, STACK 6, STACK 8 and VOX 6 got new, distinct waves. Sounds using these tables will sound different. Thanks hypr for the report!
 - A new test makes sure no two wavetables sound alike and none stands still <!-- no-announce -->
 
