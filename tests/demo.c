@@ -79,6 +79,43 @@ static float above(const float *x, int n, float f)
     return all > 0 ? (float)(hi / all) : 0.0f;
 }
 
+/* no two wavetables the same, none standing still (a user found dupes once): each table as its spectra (harmonics
+ * 1..32, magnitudes, normalized) at nine places; two tables alike above 0.985 or a table moving less than 0.025 fail */
+#define WT_NH 32
+static void wt_spec(int t, int w, float *m)
+{
+    float x[UM_WAVELEN], nrm = 1e-9f;
+    um_table_wave(t, w, 0, x);
+    for (int h = 1; h <= WT_NH; h++) {
+        double re = 0, im = 0;
+        for (int n = 0; n < UM_WAVELEN; n++) { double ph = 6.283185307179586 * h * n / UM_WAVELEN; re += x[n] * cos(ph); im += x[n] * sin(ph); }
+        m[h - 1] = (float)sqrt(re * re + im * im); nrm += m[h - 1] * m[h - 1];
+    }
+    nrm = sqrtf(nrm);
+    for (int h = 0; h < WT_NH; h++) m[h] /= nrm;
+}
+static void wavetables_distinct(void)
+{
+    static float sp[UM_NTABLES][61][WT_NH], ft[UM_NTABLES][9 * WT_NH];
+    for (int t = 0; t < UM_NTABLES; t++) for (int w = 0; w < 61; w++) wt_spec(t, w, sp[t][w]);
+    for (int t = 0; t < UM_NTABLES; t++) {
+        for (int i = 0; i < 9; i++) memcpy(ft[t] + i * WT_NH, sp[t][i * 60 / 8], sizeof(float) * WT_NH);
+        double mv = 0;
+        for (int w = 0; w < 61; w += 6) { double d = 0; for (int h = 0; h < WT_NH; h++) d += sp[t][0][h] * sp[t][w][h]; mv += d; }
+        mv = 1.0 - mv / 11.0;
+        CHECK(mv >= 0.025, "wavetable %s hardly moves (%.3f)", um_table_name(t), mv);
+    }
+    int alike = 0;
+    for (int a = 0; a < UM_NTABLES; a++)
+        for (int b = a + 1; b < UM_NTABLES; b++) {
+            double d = 0;
+            for (int k = 0; k < 9 * WT_NH; k++) d += ft[a][k] * ft[b][k];
+            d /= 9.0;
+            if (d > 0.985) { alike++; printf("FAIL: wavetables %s and %s sound the same (%.3f)\n", um_table_name(a), um_table_name(b), d); }
+        }
+    fails += alike;
+}
+
 int main(void)
 {
     CHECK(UM_NPRESETS == 4, "factory: INIT + 3 SIGNATURE");
@@ -88,6 +125,7 @@ int main(void)
     clock_t t0 = clock();
     um_tables_init();
     printf("wavetables made in %.0f ms\n", (double)(clock() - t0) * 1000.0 / CLOCKS_PER_SEC);
+    wavetables_distinct();
     const int N = SR * 4;
     float *l = malloc(sizeof(float) * N), *r = malloc(sizeof(float) * N);
     um_t *u = um_new(SR);
