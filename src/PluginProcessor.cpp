@@ -166,6 +166,9 @@ void UmProcessor::uiNote(int note, float vel)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void UmProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, mpeOn && m.getChannel() >= 2))
+        return;
     const int ch = m.getChannel();
     /* MPE switches itself on: the controller's MPE message (RPN 6 on channel 1), or notes held on two member
        channels (2..16) at once */
@@ -412,6 +415,7 @@ int UmProcessor::savePreset(const juce::String &name)
 void UmProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
     xml->setAttribute("hostProgram", hostProgram);
@@ -447,7 +451,9 @@ void UmProcessor::setStateInformation(const void *data, int size)
                      [&](int p, float &v) { auto *e = param(p); if (!e) return false; v = (float)e->getDoubleAttribute("value"); return true; },
                      [&](int p, float v) { if (auto *e = param(p)) e->setAttribute("value", (double)v); });
     }
-    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    auto mlState = juce::ValueTree::fromXml(*xml);
+    midiLearn.load(mlState, *this);
+    apvts.replaceState(mlState);
     comparing = false;
     std::vector<float> v;
     programValues(program, v);
