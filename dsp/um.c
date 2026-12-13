@@ -119,7 +119,7 @@ typedef struct {
 struct um {
     float sr, osr;
     int os, offline;
-    float p[UM_NPARAM], ps[UM_NPARAM];
+    float p[UM_NPARAM], ps[UM_NPARAM], ps1[UM_NPARAM];   /* (ps1: the first of the knobs' two smoothing stages) */
     int held[NHELD], nheld;
     int sus, sustained[128];
     float bendv, wheel, breath, atouch, bright;
@@ -165,13 +165,13 @@ void um_param(um_t *u, int p, float v)
     if (p < 0 || p >= UM_NPARAM) return;
     v = clampf(roundf(v), um_param_min(p), um_param_max(p));
     u->p[p] = v;
-    if (um_param_info(p)->kind == PK_CHOICE) u->ps[p] = v;
+    if (um_param_info(p)->kind == PK_CHOICE) u->ps[p] = u->ps1[p] = v;
     if (p == P_QUALITY) set_os(u);
 }
 float um_get(const um_t *u, int p) { return p >= 0 && p < UM_NPARAM ? u->p[p] : 0.0f; }
 void um_defaults(um_t *u)
 {
-    for (int i = 0; i < UM_NPARAM; i++) { u->p[i] = um_param_info(i)->def; u->ps[i] = u->p[i]; }
+    for (int i = 0; i < UM_NPARAM; i++) { u->p[i] = um_param_info(i)->def; u->ps[i] = u->ps1[i] = u->p[i]; }
     set_os(u);
 }
 
@@ -744,8 +744,11 @@ void um_render(um_t *u, float *L, float *R, int n)
         if (u->ctl <= 0) {
             u->ctl = CB;
             float dtb = dt * CB;
-            const float sm = 1.0f - expf(-dtb / 0.008f);
-            for (int p = 0; p < UM_NPARAM; p++) u->ps[p] += (u->p[p] - u->ps[p]) * sm;
+            const float sm = 1.0f - expf(-dtb / 0.010f);   /* (two stages: a host's block-rate automation glides, no stairs) */
+            for (int p = 0; p < UM_NPARAM; p++) {
+                u->ps1[p] += (u->p[p] - u->ps1[p]) * sm;
+                u->ps[p] += (u->ps1[p] - u->ps[p]) * sm;
+            }
             lfo_tick(u, dtb);
             for (int k = 0; k < UM_MAXVOICES; k++) if (u->v[k].on) voice_control(u, &u->v[k], dtb);
         }
