@@ -134,6 +134,7 @@ void UmProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
     um_set_rate(engine, (float)sampleRate);
     for (int i = 0; i < UM_NPARAM; i++) sent[i] = -1000.0f;
     sendParams(true);
+    std::fill(std::begin(mpeHeld), std::end(mpeHeld), 0);   /* (a lost note-off must not switch MPE on later) */
 }
 
 void UmProcessor::sendParams(bool all)
