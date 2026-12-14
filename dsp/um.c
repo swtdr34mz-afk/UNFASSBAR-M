@@ -14,6 +14,7 @@
 #include "um.h"
 #include "swtd_vcm.h"
 #include <math.h>
+#include "swtd_out.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -146,6 +147,7 @@ struct um {
     float arp_vel;
     double arp_off_at;
     float level;
+    swtd_out_t ostage; float ostage_sr;  /* the output stage (swtd_out.h, as OBERBUERGERMEISTER's) */
     int mono_note;
     unsigned char kcount[128];   /* how often a key is down: a DAW may start a note again before ending it */
     unsigned kagain[128];   /* when it came again (the old note-off follows at once, in a DAW) */
@@ -735,6 +737,7 @@ void um_render(um_t *u, float *L, float *R, int n)
 {
     u->keyclock += (unsigned)n;
     const float dt = 1.0f / u->sr;
+    if (u->ostage_sr != u->sr) { swtd_out_init(&u->ostage, u->sr); u->ostage_sr = u->sr; }
     const int os = u->os;
     const int modern = (int)u->p[P_OSCMODE] == MODE_MODERN;
     const int bug = !modern && u->p[P_ASICBUG] > 0.5f;
@@ -867,10 +870,11 @@ void um_render(um_t *u, float *L, float *R, int n)
             float dc = o - u->dcx[c] + 0.9995f * u->dcy[c];
             u->dcx[c] = o; u->dcy[c] = dc;
             float vol = u->ps[P_VOLUME] / 127.0f;
-            float a = dc * 0.3f, aa = fabsf(a);   /* (a safety limiter: clean to 0.55, then soft up to 0.8) */
-            if (aa > 0.55f) a = copysignf(0.55f + 0.25f * tanh_f((aa - 0.55f) * 4.0f), a);
-            out[c] = a * vol * vol * 1.6f;
+            out[c] = dc * 0.3f * vol * vol * 1.6f;
         }
+        /* the output stage (as OBERBUERGERMEISTER's): a limiter riding the gain instead of a soft clip per side - never
+           distorted, never past -3 dBFS (before: up to +2 dB over full scale at full VOLUME) */
+        swtd_out_tick(&u->ostage, &out[0], &out[1]);
         L[i] = out[0];
         R[i] = out[1];
         float pk = fabsf(out[0]) > fabsf(out[1]) ? fabsf(out[0]) : fabsf(out[1]);
