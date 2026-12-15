@@ -851,7 +851,7 @@ void UmEditor::fitLayout()
 UmEditor::~UmEditor() { UmProcessor::rememberUi(proc.uiScale.load(), proc.uiPalette.load()); }
 
 /* the "?": right beside the PHONE button, the same place in every plugin */
-void UmEditor::placeHelp() { help.placeBesidePhone({2200.0f, 78.0f, 116.0f, 28.0f}, (float)shell.layoutW(), (float)shell.layoutH()); }
+void UmEditor::placeHelp() { help.place(2116.0f / (float)shell.layoutW(), 92.0f / (float)shell.layoutH(), 28.0f / (float)shell.layoutW()); }   /* ? + Ko-fi left of PHONE (right of it sits the badge), same gap as PHONE to the badge */
 
 void UmEditor::resized()
 {
