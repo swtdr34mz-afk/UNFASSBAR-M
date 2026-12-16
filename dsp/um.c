@@ -651,7 +651,7 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
     int modern = (int)u->p[P_OSCMODE] == MODE_MODERN;
     for (int o = 0; o < 2; o++) {
         int B = P_OSC(o, 0);
-        float semis = v->pitch + v->uni + vc[o].cents * 0.01f + P[B + OP_OCT] * 12.0f + P[B + OP_SEMI] + P[B + OP_DETUNE] / 64.0f +
+        float semis = v->pitch + v->uni + swtd_vcm_cents(&vc[o], v->pitch) * 0.01f + P[B + OP_OCT] * 12.0f + P[B + OP_SEMI] + P[B + OP_DETUNE] / 64.0f +
                       (u->bendv * P[B + OP_BEND] + (u->mpe && v->ch >= 2 ? v->mbend * 48.0f : 0.0f)) + pitch_semis(P[B + OP_PM_AMT]) * src[(int)u->p[B + OP_PM_SRC]] * ctl[(int)u->p[B + OP_PM_CTRL]];
         float hz = clampf(mtof(semis), 1.0f, 0.45f * u->osr);
         float ndt = hz / u->osr;
