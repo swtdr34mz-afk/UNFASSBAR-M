@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.2
 - New: the preset menu opens your preset folder (Explorer, Finder or file manager) and imports presets: .unfassbar files or a .zip of them. <!-- no-announce -->
 
 ## 1.1
