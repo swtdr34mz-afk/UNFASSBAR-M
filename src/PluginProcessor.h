@@ -5,6 +5,7 @@
  * the host's programs, MIDI in (CC 74 moves the cutoff around the knob), the host's tempo, the user's own sounds,
  * COMPARE. */
 #pragma once
+#include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "um.h"
@@ -14,6 +15,9 @@
 
 class UmProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
     swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
