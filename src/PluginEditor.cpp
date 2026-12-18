@@ -3,6 +3,7 @@
 /* What the panel's parts do: the fonts, the controls (knobs, encoders, keys), the display and what it shows, the
  * mode keys' pages, the sounds (the list, stepping, STORE, COMPARE), the window (its size kept), the zoom. */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PatchFolderIO.h"
@@ -78,8 +79,8 @@ bool Control::hostMenu(const juce::MouseEvent &e)
     shell.showHostMenu(index());
     return true;
 }
-void Control::begin() { int i = index(); if (i >= 0) { shell.proc.param(i)->beginChangeGesture(); shell.touched(i); } }
-void Control::end() { int i = index(); if (i >= 0) shell.proc.param(i)->endChangeGesture(); }
+void Control::begin() { int i = index(); if (i >= 0) { swtd::gestureBegin(shell.proc.param(i)); shell.touched(i); } }
+void Control::end() { int i = index(); if (i >= 0) swtd::gestureEnd(shell.proc.param(i)); }
 bool Control::changed()
 {
     float v = value();
@@ -166,7 +167,7 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
 {
     int i = index();
     if (i < 0 || w.deltaY == 0) return;
-    begin(); setValue(value() + (w.deltaY > 0 ? 1.0f : -1.0f) * (std::abs(w.deltaY) > 0.3f ? 3.0f : 1.0f)); end();
+    begin(); setValue(value() + ((float) swtd::wheelSteps(this, w)) * (std::abs(w.deltaY) > 0.3f ? 3.0f : 1.0f)); end();
 }
 
 /* ---------------------------------------------------------------------------------- encoder --- */
@@ -200,7 +201,7 @@ void Encoder::mouseDrag(const juce::MouseEvent &e)
     while (acc >= det) { acc -= det; step(1, e.mods.isShiftDown()); }
     while (acc <= -det) { acc += det; step(-1, e.mods.isShiftDown()); }
 }
-void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) { if (w.deltaY != 0) step(w.deltaY > 0 ? 1 : -1, false); }
+void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) { if (w.deltaY != 0) step(swtd::wheelSteps(this, w), false); }
 
 /* ----------------------------------------------------------------------------------- button --- */
 void Button::paint(juce::Graphics &g)
@@ -548,8 +549,8 @@ void Display::mouseDown(const juce::MouseEvent &e)
 void Display::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (w.deltaY == 0) return;
-    if (shell.sect != S_NONE) shell.stepPage(w.deltaY > 0 ? -1 : 1);
-    else shell.stepPatch(w.deltaY > 0 ? -1 : 1);
+    if (shell.sect != S_NONE) shell.stepPage((-swtd::wheelSteps(this, w)));
+    else shell.stepPatch((-swtd::wheelSteps(this, w)));
 }
 
 /* ------------------------------------------------------------------------------------ shell --- */

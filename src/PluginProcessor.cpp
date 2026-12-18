@@ -1,4 +1,5 @@
 #include <functional>
+#include "SwtdGesture.h"
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (UNFASSBAR M) */
 #include "PluginProcessor.h"
@@ -153,9 +154,9 @@ void UmProcessor::setValue(int i, float v)
 void UmProcessor::setValueGesture(int i, float v)
 {
     auto *p = params[(size_t)i];
-    p->beginChangeGesture();
+    swtd::gestureBegin(p);
     setValue(i, v);
-    p->endChangeGesture();
+    swtd::gestureEnd(p);
 }
 
 void UmProcessor::uiNote(int note, float vel)

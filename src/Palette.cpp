@@ -6,6 +6,7 @@
  * Right-click: the host's menu. The sections flow into as many rows as the width needs, each row spread to fill it.
  * The panel and the fader page always show the same values. */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "Art.h"
 #include <cmath>
 
@@ -63,7 +64,7 @@ void PFader::mouseDoubleClick(const juce::MouseEvent &e) { if (!e.mods.isPopupMe
 void PFader::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w)
 {
     if (w.deltaY == 0.0f) return;
-    begin(); setValue(value() + (w.deltaY > 0 ? 1.0f : -1.0f)); end();
+    begin(); setValue(value() + ((float) swtd::wheelSteps(this, w))); end();
 }
 
 void PLeds::paint(juce::Graphics &g)
