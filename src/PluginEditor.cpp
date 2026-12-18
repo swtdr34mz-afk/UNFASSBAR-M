@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
+#include "PatchFolderIO.h"
 #include "BinaryData.h"
 #include "Art.h"
 #include <cmath>
@@ -629,11 +630,20 @@ void Shell::choosePatch(juce::Component *near)
         m.addSubMenu("USER", sub);
     }
     m.addSeparator();
+    m.addItem(900001, "Open preset folder");
+    m.addItem(900002, "Import presets... (.unfassbar files or a .zip)");
+    m.addSeparator();
     m.addItem(900000, "MPE (each note its own bend, pressure, slide)", true, proc.mpeOn.load());
     juce::Component::SafePointer<Shell> self(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(near), [self](int r) {
         if (self == nullptr || r <= 0) return;
         if (r == 900000) { self->proc.mpeOn = !self->proc.mpeOn.load(); return; }
+        if (r == 900001) { pfio::open(self->proc.presetFolder()); return; }
+        if (r == 900002) {
+            auto *pr = &self->proc;
+            pfio::choose(*self, pr->presetFolder(), ".unfassbar", "preset", [pr] { pr->loadUserPresets(); });
+            return;
+        }
         self->proc.loadPatch(r - 1);
         self->lastTouched = -1;
     });
