@@ -21,6 +21,7 @@
 #include <thread>
 #include <atomic>
 #include <functional>
+#include "../common/SwtdGrip.h"
 
 juce::String umValueText(int i, float v);
 
@@ -96,6 +97,7 @@ public:
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
+    void mouseUp(const juce::MouseEvent &) override { grip.letGo(); }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     bool hitTest(int x, int y) override { return getLocalBounds().getCentre().getDistanceFrom({ x, y }) < (int)(diameter * 0.5f) + 8; }
     float angle = 0.4f;
@@ -103,6 +105,7 @@ public:
 private:
     Shell &shell;
     float diameter, acc = 0, lastY = 0;
+    swtd::Grip grip;
     std::function<void(int, bool)> onStep;
     void step(int d, bool fine);
 };

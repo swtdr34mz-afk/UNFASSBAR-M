@@ -191,6 +191,7 @@ void Encoder::mouseDown(const juce::MouseEvent &e)
 {
     if (e.mods.isPopupMenu()) { if (param) shell.showHostMenu(param()); return; }
     acc = 0; lastY = 0;
+    if (const int p = param ? param() : -1; p >= 0) grip.take(shell.proc.param(p));   /* (one gesture from the press to the release) */
 }
 void Encoder::mouseDrag(const juce::MouseEvent &e)
 {
@@ -201,7 +202,13 @@ void Encoder::mouseDrag(const juce::MouseEvent &e)
     while (acc >= det) { acc -= det; step(1, e.mods.isShiftDown()); }
     while (acc <= -det) { acc += det; step(-1, e.mods.isShiftDown()); }
 }
-void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) { if (w.deltaY != 0) step(swtd::wheelSteps(this, w), false); }
+void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) 
+{
+    const int n = swtd::wheelSteps(this, w);
+    if (n == 0) return;
+    if (const int p = param ? param() : -1; p >= 0) swtd::gestureTouch(this, shell.proc.param(p));
+    step(n, false);
+}
 
 /* ----------------------------------------------------------------------------------- button --- */
 void Button::paint(juce::Graphics &g)
