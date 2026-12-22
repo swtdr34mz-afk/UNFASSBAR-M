@@ -7,6 +7,13 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- [minor] A completely new face: the whole synth is now a 3D scene photographed straight from above - folded steel with a real powder coat, turned and blasted aluminium caps in black, silver and wine red, silicone keys, one studio light with true shadows and reflections.
+- Laid out like the hardware: both oscillators on the left, the filter under the display, the envelopes along the bottom.
+- The keys carry their names and light up from inside; two new arrow keys step through the sounds.
+- A table over the envelope knobs shows which time or level each knob reaches.
+- The fader page in the same look, with longer faders.
+- Fix: HOLD switched off leaves the arpeggiator as it was before (it kept playing).
+- Fix: the tooltips of the envelope knobs name what they reach in WAVE and FREE.
 
 ## 1.5
 - Fix: turning the encoders under the display writes one clean automation move, from the press to the release (it was one per click). <!-- no-announce -->

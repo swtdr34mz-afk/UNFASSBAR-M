@@ -102,8 +102,8 @@ static juce::File settingsFile()
 }
 float UmProcessor::lastScale()
 {
-    if (auto xml = juce::XmlDocument::parse(settingsFile())) return (float)juce::jlimit(0.25, 1.2, xml->getDoubleAttribute("uiScale", 0.55));
-    return 0.55f;
+    if (auto xml = juce::XmlDocument::parse(settingsFile())) return (float)juce::jlimit(0.25, 1.2, xml->getDoubleAttribute("uiScale", 0.50));
+    return 0.50f;
 }
 int UmProcessor::lastPalette()
 {

@@ -69,7 +69,8 @@ juce_add_plugin(UnfassbarM
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "UNFASSBAR-M uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
-set(UM_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png)
+set(UM_DATA fonts/Poppins-Medium.ttf fonts/Poppins-Bold.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/AnonymousPro-Bold.ttf res/swtdr34mz-tag.png
+    res/baked/panel.jpg res/baked/faders.jpg res/baked/led0.png res/baked/led1.png res/baked/cap0.png res/baked/cap1.png res/baked/cap2.png res/baked/cap3.png)
 juce_add_binary_data(UMData SOURCES ${UM_DATA})
 
 set(UM_SOURCES swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp src/PanelView.cpp src/Palette.cpp src/Art.cpp
@@ -87,3 +88,6 @@ target_compile_definitions(UnfassbarM PUBLIC
 target_link_libraries(UnfassbarM
     PRIVATE UMData juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# the plugin standard, measured (common/tools): -DSWTD_STANDARD=ON
+include(${CMAKE_CURRENT_SOURCE_DIR}/common/tools/standard.cmake)

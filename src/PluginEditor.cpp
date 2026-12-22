@@ -41,7 +41,7 @@ Fonts &Fonts::get()
     return *fonts;
 }
 void Fonts::release() { delete fonts; fonts = nullptr; }
-UiResources::~UiResources() { Fonts::release(); um_art::releaseCaches(); releasePanelImages(); }
+UiResources::~UiResources() { Fonts::release(); um_art::releaseCaches(); }
 juce::Font Fonts::print(float h) const { return juce::Font(juce::FontOptions(label).withHeight(h)).withExtraKerningFactor(0.02f); }
 juce::Font Fonts::heading(float h) const { return juce::Font(juce::FontOptions(title).withHeight(h)).withExtraKerningFactor(0.04f); }
 juce::Font Fonts::text(float h) const { return juce::Font(juce::FontOptions(ui).withHeight(h)).withExtraKerningFactor(0.02f); }
@@ -99,53 +99,48 @@ void Control::resetToDefault()
     end();
 }
 
+juce::String um_ui::bakeText(int w, int h, const std::vector<Bake> &parts)
+{
+    juce::String t; t << "{ \"w\": " << w << ", \"h\": " << h << ", \"parts\": [";
+    for (size_t i = 0; i < parts.size(); i++) {
+        auto &p = parts[i];
+        auto n = [](float x) { return juce::String(juce::roundToInt(x * 10.0f) / 10.0, 1); };
+        t << (i ? ",\n" : "\n") << "  [\"" << p.type << "\", " << n(p.r.getX()) << ", " << n(p.r.getY()) << ", " << n(p.r.getWidth()) << ", " << n(p.r.getHeight()) << "]";
+    }
+    return t + "\n] }\n";
+}
+
 /* ------------------------------------------------------------------------------------- knob --- */
-Knob::Knob(Shell &s, std::function<int()> t, juce::String l, float d, int st)
-    : Control(s, std::move(t), std::move(l)), diameter(d), style(st), seed((juce::uint32)label.hashCode() * 2654435761u + (juce::uint32)st) {}
+Knob::Knob(Shell &s, std::function<int()> t, juce::String l, KnobKind k) : Control(s, std::move(t), std::move(l)), kind(k) {}
 
 bool Knob::hitTest(int x, int y)
 {
-    auto ctr = getLocalBounds().getCentre().toFloat();
-    ctr.y -= style == 1 ? um_art::knobLift(diameter, 1, false) : style == 2 ? lift : 0.0f;   /* (where its top shows) */
-    float r = ctr.getDistanceFrom({ (float)x, (float)y });
-    if (style == 1) return r < diameter * 0.5f + 6.0f && r > hole * 0.5f + 2.0f;
-    return r < diameter * 0.5f + 8.0f;
+    juce::Point<float> q((float)x, (float)y);
+    const float d = q.getDistanceFrom(getLocalBounds().toFloat().getCentre());
+    return d < R() + 3.0f && d >= holeR;
 }
 
+/* a line milled into the cap, from near its edge over the chamfer, filled with paint: the wall nearer the lamp in
+   shadow, the far one catching it; the paint a little darker where it runs over the edge */
+static void capLine(juce::Graphics &g, juce::Point<float> c, float a, float r0, float r1, float w, Colour paint, bool dark)
+{
+    const float sx = std::sin(a), sy = -std::cos(a);
+    auto at = [&](float rr) { return juce::Point<float>(c.x + sx * rr, c.y + sy * rr); };
+    auto bar = [&](float wd, juce::Point<float> o) { juce::Path p; p.startNewSubPath(at(r0) + o); p.lineTo(at(r1) + o); juce::Path q; juce::PathStrokeType(wd, juce::PathStrokeType::curved, juce::PathStrokeType::butt).createStrokedPath(q, p); q.addEllipse(juce::Rectangle<float>(wd, wd).withCentre(at(r0) + o)); return q; };
+    g.setColour(juce::Colours::black.withAlpha(dark ? 0.75f : 0.45f)); g.fillPath(bar(w + 1.1f, { -0.25f, -0.35f }), juce::AffineTransform());
+    g.setColour(juce::Colours::white.withAlpha(dark ? 0.20f : 0.85f)); g.fillPath(bar(w + 0.5f, { 0.35f, 0.5f }));
+    const auto a0 = at(r0), a1 = at(r1);
+    juce::ColourGradient gr(paint, a0.x, a0.y, paint.darker(dark ? 0.45f : 0.0f), a1.x, a1.y, false);
+    gr.addColour(0.80, paint);
+    g.setGradientFill(gr); g.fillPath(bar(w, {}));
+}
 void Knob::paint(juce::Graphics &g)
 {
-    float sc = physScale(g);
-    float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f;
-    float a = (-0.75f + 1.5f * norm()) * PI;
-    float sx = std::sin(a), syy = -std::cos(a);
-    const int type = style;                  /* (0 the knob, 1 the ring, 2 the red dial) */
-    /* the red dial stands on the ring: its base where the ring's top shows */
-    const float base = style == 2 ? lift : 0.0f;
-    auto img = um_art::knob3d(diameter, seed, sc, type);
-    const float size = diameter + um_art::KNOB3D_PAD;
-    g.drawImage(img, juce::Rectangle<float>(c - size * 0.5f, cy - base - size * 0.5f, size, size));
-    const float R = diameter * 0.5f;
-    const float top = um_art::knobLift(diameter, type, true) + base, body = um_art::knobLift(diameter, type, false) + base;
-    if (style == 1) {
-        /* the ring: a white index on its top, by the edge */
-        float y0 = cy - body;
-        g.setColour(Colour(0x60000000)); g.drawLine(c + sx * R * 0.80f + 0.4f, y0 + syy * R * 0.80f + 0.6f, c + sx * R * 0.92f + 0.4f, y0 + syy * R * 0.92f + 0.6f, 4.0f);
-        g.setColour(Colour(0xfff4f2ec)); g.drawLine(c + sx * R * 0.80f, y0 + syy * R * 0.80f, c + sx * R * 0.92f, y0 + syy * R * 0.92f, 3.2f);
-        return;
-    }
-    if (style == 2) {
-        /* the dial: a white line on its top, printed (a little worn) */
-        float y0 = cy - top;
-        g.setColour(Colour(0x50000000)); g.drawLine(c + sx * R * 0.15f + 0.4f, y0 + syy * R * 0.15f + 0.6f, c + sx * R * 0.8f + 0.4f, y0 + syy * R * 0.8f + 0.6f, 3.4f);
-        g.setColour(Colour(0xfff4f1ea)); g.drawLine(c + sx * R * 0.15f, y0 + syy * R * 0.15f, c + sx * R * 0.8f, y0 + syy * R * 0.8f, 2.6f);
-        return;
-    }
-    /* the knob: its line engraved into the aluminium (a dark groove, its lower lip catching the lamp), a white index
-       on the black top by the edge */
-    const float T = R * 0.70f, y0 = cy - top, y1 = cy - body;
-    g.setColour(Colour(0x80ffffff)); g.drawLine(c + sx * T * 0.14f + 0.3f, y0 + syy * T * 0.14f + 0.7f, c + sx * T * 0.9f + 0.3f, y0 + syy * T * 0.9f + 0.7f, 2.2f);
-    g.setColour(Colour(0xff17181b)); g.drawLine(c + sx * T * 0.14f, y0 + syy * T * 0.14f, c + sx * T * 0.9f, y0 + syy * T * 0.9f, 2.2f);
-    g.setColour(Colour(0xffeeece6)); g.drawLine(c + sx * R * 0.79f, y1 + syy * R * 0.79f, c + sx * R * 0.9f, y1 + syy * R * 0.9f, 2.6f);
+    const auto c = getLocalBounds().toFloat().getCentre();
+    const float a = (-0.75f + 1.5f * norm()) * PI, r = R();
+    const bool silver = kind == KN_SILVER || kind == KN_CUTOFF;
+    if (kind == KN_RING) capLine(g, c, a, r * 0.80f, r * 0.985f, 3.6f, Colour(0xffeceef1), true);
+    else capLine(g, c, a, r * (r < 40 ? 0.56f : 0.66f), r * 0.985f, r < 40 ? 3.2f : 3.8f, silver ? Colour(0xff17181b) : Colour(0xffeceef1), !silver);
 }
 void Knob::mouseDown(const juce::MouseEvent &e)
 {
@@ -173,18 +168,14 @@ void Knob::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetail
 /* ---------------------------------------------------------------------------------- encoder --- */
 void Encoder::paint(juce::Graphics &g)
 {
-    float sc = physScale(g);
-    auto img = um_art::knob3d(diameter, 0xE4C0u + (juce::uint32)(diameter * 10.0f) + (juce::uint32)getX(), sc, 0);
-    float size = diameter + um_art::KNOB3D_PAD;
-    float c = (float)getWidth() * 0.5f, cy = (float)getHeight() * 0.5f;
-    g.drawImage(img, juce::Rectangle<float>(c - size * 0.5f, cy - size * 0.5f, size, size));
-    /* an encoder: a dimple in the cap instead of a line */
-    float T = diameter * 0.5f * 0.70f, y0 = cy - um_art::knobLift(diameter, 0, true);
-    float dx = std::sin(angle) * T * 0.6f, dy = -std::cos(angle) * T * 0.6f;
-    float rr = juce::jmax(3.5f, diameter * 0.07f);
-    juce::ColourGradient dim(Colour(0xff2c2e32), c + dx - rr * 0.6f, y0 + dy - rr * 0.6f, Colour(0xffd4d6d9), c + dx + rr * 0.7f, y0 + dy + rr * 0.7f, false);
-    g.setGradientFill(dim); g.fillEllipse(c + dx - rr, y0 + dy - rr, rr * 2, rr * 2);
-    g.setColour(Colour(0x50000000)); g.drawEllipse(c + dx - rr, y0 + dy - rr, rr * 2, rr * 2, 0.6f);
+    /* endless: a dimple drilled into the cap instead of a line, so that its turning shows */
+    const auto c = getLocalBounds().toFloat().getCentre();
+    const float R = KNOB_R[kind], rr = R > 40 ? 5.2f : 3.8f;
+    const bool silver = kind == KN_SILVER;
+    juce::Point<float> d(c.x + std::sin(angle) * R * 0.70f, c.y - std::cos(angle) * R * 0.70f);
+    juce::ColourGradient dim(silver ? Colour(0xff3c3e43) : Colour(0xff040405), d.x - rr * 0.6f, d.y - rr * 0.7f, silver ? Colour(0xffd9dbde) : Colour(0xff4b4c50), d.x + rr * 0.7f, d.y + rr * 0.8f, false);
+    g.setGradientFill(dim); g.fillEllipse(d.x - rr, d.y - rr, rr * 2, rr * 2);
+    g.setColour(juce::Colours::black.withAlpha(0.35f)); g.drawEllipse(d.x - rr, d.y - rr, rr * 2, rr * 2, 0.7f);
 }
 void Encoder::step(int d, bool fine) { angle += (float)d * 0.21f; repaint(); if (onStep) onStep(d, fine); }
 void Encoder::mouseDown(const juce::MouseEvent &e)
@@ -211,16 +202,79 @@ void Encoder::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDet
 }
 
 /* ----------------------------------------------------------------------------------- button --- */
+bool Button::hitTest(int x, int y)
+{
+    auto c = getLocalBounds().toFloat().getCentre();
+    if (ledOnly) return getLocalBounds().contains(x, y);
+    return juce::Rectangle<float>(KW + 2 * FRAME, KH + 2 * FRAME).withCentre(c).contains((float)x, (float)y);
+}
+/* a soft light: the shape drawn again and again, each time wider and fainter */
+static void bloom(juce::Graphics &g, const juce::Path &p, Colour c, float reach, float strength)
+{
+    for (int k = 7; k >= 1; k--) {
+        const float t = (float)k / 7.0f;
+        g.setColour(c.withAlpha(strength * (1.0f - t) * (1.0f - t) * 0.5f + strength * 0.02f));
+        g.strokePath(p, juce::PathStrokeType(reach * 2.0f * t, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+}
 void Button::paint(juce::Graphics &g)
 {
-    auto b = getLocalBounds().toFloat();
-    float l = lit ? lit() : 0.0f;
+    const auto c = getLocalBounds().toFloat().getCentre();
+    const float l = lit ? lit() : 0.0f;
     shown = l;
-    if (ledOnly) { um_art::led(g, b.getCentre(), 6.0f, ledColour, l); return; }
-    auto k = juce::Rectangle<float>(KW, KH).withCentre({ b.getCentreX(), b.getBottom() - KH * 0.5f - 5.0f });
-    um_art::key(g, k, down, seed);
-    juce::Point<float> lp = ledLeft ? juce::Point<float>(k.getX() - 16.0f, k.getCentreY()) : juce::Point<float>(k.getCentreX(), k.getY() - 15.0f);
-    um_art::led(g, lp, 5.0f, ledColour, l);
+    const Colour glow(0xffff3418);
+    if (ledOnly) {
+        if (l > 0.01f) {
+            const float q = (float)getWidth() * 0.5f - 1.0f;
+            juce::ColourGradient h(glow.withAlpha(0.50f * l), c.x, c.y, glow.withAlpha(0.0f), c.x + q, c.y, true);
+            h.addColour(0.30, glow.withAlpha(0.24f * l)); h.addColour(0.62, glow.withAlpha(0.06f * l));
+            g.setGradientFill(h); g.fillEllipse(c.x - q, c.y - q, q * 2, q * 2);
+            um_art::part(g, um_art::LED1, c, 30.0f, 0.5f, l);
+        }
+        return;
+    }
+    const auto cap = juce::Rectangle<float>(KW, KH).withCentre(c);
+    juce::Path key; key.addRoundedRectangle(cap, 6.0f);
+    if (l > 0.01f) {
+        {   /* the lamp under it shines out of the gap onto the steel (never over the cap) */
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path out; out.addRectangle(getLocalBounds().toFloat()); out.addPath(key); out.setUsingNonZeroWinding(false);
+            g.reduceClipRegion(out);
+            bloom(g, key, glow, 19.0f, 0.34f * l);
+            g.setColour(Colour(0xffff6a48).withAlpha(0.85f * l)); g.strokePath(key, juce::PathStrokeType(2.6f));
+        }
+        /* and a breath of it through the silicone, most in the middle */
+        juce::Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(key);
+        g.addTransform(juce::AffineTransform::scale(1.0f, 0.50f, c.x, c.y));
+        juce::ColourGradient in(glow.withAlpha(0.42f * l), c.x, c.y, glow.withAlpha(0.07f * l), c.x + KW * 0.56f, c.y, true);
+        in.addColour(0.5, glow.withAlpha(0.22f * l));
+        g.setGradientFill(in); g.fillEllipse(juce::Rectangle<float>(KW * 1.3f, KW * 1.3f).withCentre(c));
+    }
+    if (down) {   /* (pressed: the cap in the steel's shadow) */
+        juce::Graphics::ScopedSaveState ss(g);
+        g.reduceClipRegion(key);
+        g.setColour(juce::Colours::black.withAlpha(0.30f)); g.fillPath(key);
+        g.setGradientFill(juce::ColourGradient(juce::Colours::black.withAlpha(0.55f), 0, cap.getY(), juce::Colours::transparentBlack, 0, cap.getY() + 9.0f, false)); g.fillPath(key);
+    }
+    /* its name */
+    juce::Path t;
+    if (legend == "<" || legend == ">") {
+        const float d = legend == "<" ? -1.0f : 1.0f;
+        juce::Path q; q.startNewSubPath(c.x - 11.0f * d, c.y); q.lineTo(c.x + 10.0f * d, c.y); q.startNewSubPath(c.x + 4.0f * d, c.y - 6.5f); q.lineTo(c.x + 11.0f * d, c.y); q.lineTo(c.x + 4.0f * d, c.y + 6.5f);
+        juce::PathStrokeType(2.4f, juce::PathStrokeType::mitered, juce::PathStrokeType::butt).createStrokedPath(t, q);
+    } else {
+        auto f = Fonts::get().text(21.0f).withExtraKerningFactor(0.05f);
+        const float tw = juce::GlyphArrangement::getStringWidth(f, legend);
+        if (tw > KW - 12.0f) f = f.withHorizontalScale((KW - 12.0f) / tw);
+        juce::GlyphArrangement ga;
+        ga.addLineOfText(f, legend, 0, 0);
+        ga.createPath(t);
+        auto b = t.getBounds();
+        t.applyTransform(juce::AffineTransform::translation(c.x - b.getCentreX(), c.y - b.getCentreY()));
+    }
+    if (l > 0.01f) bloom(g, t, glow, 7.0f, 0.55f * l);
+    g.setColour(Colour(0xffd3d5d9).interpolatedWith(Colour(0xfffff3ec), l)); g.fillPath(t);
 }
 bool Button::refresh()
 {
@@ -544,8 +598,7 @@ void Display::paint(juce::Graphics &g)
         g.drawText(S.message2, box.reduced(14, 4), juce::Justification::centredTop);
     }
     }
-    um_art::vfdGlass(g, r);
-    um_art::glassScratch(g, { r.getX() + r.getWidth() * 0.07f, r.getBottom() - 5 }, { r.getX() + r.getWidth() * 0.27f, r.getY() + 8 }, 0.4f, 0x5A21u);
+    um_art::glass(g, r);
 }
 
 void Display::mouseDown(const juce::MouseEvent &e)
@@ -565,7 +618,8 @@ Shell::Shell(UmProcessor &p) : proc(p), palette(*this), panel(*this)
 {
     addChildComponent(palette);
     addAndMakeVisible(panel);
-    palette.layout(PanelView::W, PanelView::H);
+    palette.layout(Palette::W, Palette::H);
+    palette.setTransform(juce::AffineTransform::scale(PanelView::W / Palette::W));
     palette.setVisible(paletteOpen());
     panel.setVisible(!paletteOpen());
     refreshZoom();
@@ -589,7 +643,7 @@ void Shell::setPalette(bool open)
 void Shell::resized()
 {
     panel.setBounds(panel.getBounds().withSize((int)PanelView::W, (int)PanelView::H));
-    palette.setBounds(0, 0, (int)PanelView::W, (int)PanelView::H);
+    palette.setBounds(0, 0, (int)std::ceil(Palette::W), (int)std::ceil(Palette::H));
     zoom.resized();
 }
 Shell::~Shell() { stopTimer(); }
@@ -829,7 +883,9 @@ UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
         swtd::Found f;
-        if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label; }
+        if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label;
+            /* (the envelopes' knobs: what they reach now, not only the ADSR's name) */
+            if (shell.envSel != 0 && i >= P_WE_T1 && i <= P_FR_LOOP) f.label = um_param_info(i)->name; }
         return f;
     });
     if (welcome::pending("UNFASSBAR M")) {
@@ -853,14 +909,14 @@ UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
 void UmEditor::fitLayout()
 {
     const float W = (float)shell.layoutW(), H = (float)shell.layoutH();
-    float s = juce::jlimit(0.25f, 1.2f, proc.uiScale.load());
+    float s = juce::jlimit(0.25f, 1.2f, proc.uiScale.load()) * REF / W;
     /* (never bigger than the screen) */
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         s = juce::jmin(s, (float)d->userArea.getHeight() * 0.9f / H, (float)d->userArea.getWidth() * 0.95f / W);
-    s = juce::jmax(0.25f, s);
+    s = juce::jmax(0.25f * REF / W, s);
     ready = false;
     getConstrainer()->setFixedAspectRatio((double)W / H);
-    setResizeLimits((int)(W * 0.25f), (int)(H * 0.25f), (int)(W * 1.2f), (int)(H * 1.2f));
+    setResizeLimits((int)(REF * 0.25f), (int)(REF * 0.25f * H / W), (int)(REF * 1.2f), (int)(REF * 1.2f * H / W));
     ready = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     resized();
@@ -869,7 +925,7 @@ void UmEditor::fitLayout()
 UmEditor::~UmEditor() { UmProcessor::rememberUi(proc.uiScale.load(), proc.uiPalette.load()); }
 
 /* the "?": right beside the PHONE button, the same place in every plugin */
-void UmEditor::placeHelp() { help.place(2137.0f / (float)shell.layoutW(), 92.0f / (float)shell.layoutH(), 28.0f / (float)shell.layoutW()); }   /* ? + Ko-fi left of PHONE (right of it sits the badge), same gap as PHONE to the badge */
+void UmEditor::placeHelp() { help.place(1454.0f / (float)shell.layoutW(), 67.0f / (float)shell.layoutH(), 36.0f / (float)shell.layoutW()); }   /* ? + Ko-fi left of PHONE, on its line */
 
 void UmEditor::resized()
 {
@@ -878,5 +934,5 @@ void UmEditor::resized()
     placeHelp();
     float s = (float)getWidth() / (float)shell.layoutW();
     shell.setTransform(juce::AffineTransform::scale(s));
-    if (ready) proc.uiScale.store(s);
+    if (ready) proc.uiScale.store((float)getWidth() / REF);
 }

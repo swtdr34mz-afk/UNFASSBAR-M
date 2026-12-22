@@ -15,9 +15,17 @@ using juce::Colour;
 
 namespace {
 /* the same blue steel as the panel, a little darker (a second unit beside it), the same white print */
-const Colour C_COAT(0xff27588f), C_INK(0xfff1f3f7), C_LED(0xffff3b22), C_LINE(0xc8e9edf5), C_SCR(0xffe9eef7);
+const Colour C_COAT(0xff0f3f7e), C_INK(0xfff1f3f7), C_LED(0xffff3b22), C_LINE(0xc8e9edf5), C_SCR(0xffe9eef7);
 constexpr float FW = 58.0f, LW = 108.0f, SW = 150.0f;   /* a fader's column, an LED list's, a window's */
+constexpr float PAD = 24.0f;                /* (room between a section's frame and its first and last column) */
 constexpr float SIDE = 40.0f, UTOP = 10.0f, HEADH = 130.0f, BOTTOM = 26.0f;
+juce::String titled(const juce::String &s)
+{
+    if (s == "s&h" || s == "vcm") return s.toUpperCase();
+    juce::String o; bool up = true;
+    for (auto c : s) { o += up ? juce::String::charToString(juce::CharacterFunctions::toUpperCase(c)) : juce::String::charToString(c); up = c == ' '; }
+    return o.replace("Pm ", "PM ").replace("Wm ", "WM ").replace("Asic", "ASIC");
+}
 juce::uint32 hashOf(const juce::String &s, int x, int y) { return (juce::uint32)s.hashCode() * 2654435761u ^ (juce::uint32)(x * 73856093 ^ y * 19349663); }
 }
 
@@ -26,7 +34,6 @@ void PFader::paint(juce::Graphics &g)
 {
     auto t = track();
     float y = t.getBottom() - norm() * t.getHeight();
-    float sc = juce::jlimit(1.0f, 3.0f, std::ceil(g.getInternalContext().getPhysicalPixelScaleFactor() * 2.0f) / 2.0f);
     const juce::uint32 hs = hashOf(label, getX(), getY());
     if (bare) {
         /* the stem without its cap: a flat steel tab, a bit of grime at its foot */
@@ -41,16 +48,7 @@ void PFader::paint(juce::Graphics &g)
     }
     /* no two caps sit quite the same: a hair to one side, one or two a little tilted */
     const float jx = ((float)(hs % 7u) - 3.0f) * 0.25f, tilt = (hs % 9u == 0) ? ((hs >> 8) % 2u ? 0.03f : -0.025f) : 0.0f;
-    auto img = um_art::cap(hs, sc, (float)getX() + t.getCentreX(), (float)getY() + t.getCentreY());
-    juce::Rectangle<float> cr(t.getCentreX() - um_art::CAP_CX + jx, y - um_art::CAP_CY, um_art::CAP_W, um_art::CAP_H);
-    juce::Graphics::ScopedSaveState ss(g);
-    if (tilt != 0.0f) g.addTransform(juce::AffineTransform::rotation(tilt, cr.getCentreX(), cr.getCentreY()));
-    g.setOpacity(1.0f);   /* (an image takes the last colour's alpha: the part must not be see-through) */
-    g.drawImage(img, cr, juce::RectanglePlacement::stretchToFit);
-    if (hs % 4u == 1u) {
-        juce::ColourGradient p(Colour(0x1cffffff), cr.getCentreX(), cr.getY() + 18.0f, Colour(0x00ffffff), cr.getCentreX() + 12.0f, cr.getY() + 18.0f, true);
-        g.setGradientFill(p); g.fillEllipse(cr.getCentreX() - 12.0f, cr.getY() + 13.0f, 24.0f, 10.0f);
-    }
+    um_art::part(g, (um_art::PartId)(um_art::CAP0 + (hs >> 3) % 4u), { t.getCentreX() + jx, y }, 96.0f, 0.5f, 1.0f, tilt);
 }
 void PFader::mouseDown(const juce::MouseEvent &e) { if (hostMenu(e)) return; startV = norm(); begin(); }
 void PFader::mouseDrag(const juce::MouseEvent &e)
@@ -70,12 +68,19 @@ void PFader::mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDeta
 void PLeds::paint(juce::Graphics &g)
 {
     int sel = (int)std::lround(value());
-    g.setFont(Fonts::get().print(16.0f));
+    g.setFont(Fonts::get().text(20.0f));
     for (int i = 0; i < names.size(); i++) {
         float y = 10.0f + ROW * (float)i;
-        um_art::led(g, { 9.0f, y }, 4.2f, C_LED, i == sel ? 1.0f : 0.0f);
+        const juce::Point<float> c(12.0f, y);
+        um_art::part(g, um_art::LED0, c, 27.0f, 0.5f);
+        if (i == sel) {
+            juce::ColourGradient h(C_LED.withAlpha(0.5f), c.x, c.y, C_LED.withAlpha(0.0f), c.x + 11.0f, c.y, true);
+            h.addColour(0.4, C_LED.withAlpha(0.2f));
+            g.setGradientFill(h); g.fillEllipse(c.x - 11.0f, c.y - 11.0f, 22.0f, 22.0f);
+            um_art::part(g, um_art::LED1, c, 27.0f, 0.5f);
+        }
         g.setColour(i == sel ? C_INK : C_INK.withAlpha(0.62f));
-        g.drawText(names[i], juce::Rectangle<float>(21.0f, y - 10.0f, (float)getWidth() - 21.0f, 20.0f), juce::Justification::centredLeft);
+        g.drawFittedText(titled(names[i]), juce::Rectangle<float>(27.0f, y - 11.0f, (float)getWidth() - 27.0f, 22.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
     }
 }
 void PLeds::mouseDown(const juce::MouseEvent &e)
@@ -88,19 +93,15 @@ void PLeds::mouseDown(const juce::MouseEvent &e)
 
 void PSelect::paint(juce::Graphics &g)
 {
-    /* a small screen, set into the steel (its bezel black, a hair of light along its lower edge) */
+    /* a small screen, set into the steel (its bezel is in the page's photograph) */
     auto r = getLocalBounds().toFloat().reduced(3.0f);
-    g.setColour(Colour(0x55000000)); g.fillRoundedRectangle(r.expanded(2.5f).translated(0, -0.8f), 4.0f);
-    g.setColour(Colour(0x40ffffff)); g.drawLine(r.getX() + 3, r.getBottom() + 2.6f, r.getRight() - 3, r.getBottom() + 2.6f, 0.8f);
-    g.setColour(Colour(0xff030406)); g.fillRoundedRectangle(r, 3.0f);
+    g.setColour(Colour(0xc005060a)); g.fillRoundedRectangle(r, 2.5f);   /* (its screen lit: the room shows in the glass only faintly) */
     juce::String t = index() >= 0 ? umValueText(index(), value()) : juce::String();
-    g.setFont(Fonts::get().text(21.0f));
+    g.setFont(Fonts::get().text(22.0f));
     g.setColour(C_SCR); g.drawFittedText(t, r.reduced(9, 0).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
     juce::Path p; float x = r.getRight() - 12, y = r.getCentreY();
     p.addTriangle(x - 4, y - 2, x + 4, y - 2, x, y + 3);
     g.setColour(C_SCR.withAlpha(0.45f)); g.fillPath(p);
-    juce::ColourGradient refl(Colour(0x14ffffff), r.getX(), r.getY(), Colour(0x00ffffff), r.getX(), r.getCentreY(), false);
-    g.setGradientFill(refl); g.fillRoundedRectangle(r.reduced(2.0f), 2.0f);
 }
 void PSelect::mouseDown(const juce::MouseEvent &e)
 {
@@ -131,27 +132,28 @@ Palette::Palette(Shell &s) : display(s), back("panel"), shell(s)
     addAndMakeVisible(display);
     back.onPress = [&s] { s.setPalette(false); };
     back.lit = [] { return 0.0f; };
+    back.legend = "PANEL";
     addAndMakeVisible(back);
 }
 
 void Palette::layout(float width, float height)
 {
-    ctrls.clear(); bands.clear(); labels.clear(); slots.clear();
+    ctrls.clear(); bands.clear(); labels.clear(); slots.clear(); windows.clear();
     bg = {}; bgScale = 0;
     w = width; h = height;
     head = { SIDE, UTOP + 14.0f, w - 2 * SIDE, HEADH - 12.0f };
     {
         const float vw = 560.0f, vh = 96.0f;
         display.setBounds((int)std::lround(head.getCentreX() - vw * 0.5f), (int)std::lround(head.getCentreY() - vh * 0.5f), (int)vw, (int)vh);
-        float bx = head.getRight() - 90.0f, by = head.getCentreY() - 10.0f;
-        back.setBounds((int)(bx - 40), (int)(by - 38), 80, 76);
+        float bx = head.getRight() - 90.0f, by = head.getCentreY();
+        back.setBounds(juce::Rectangle<float>(Button::KW + 2 * Button::KM, Button::KH + 2 * Button::KM).withCentre({ bx, by }).toNearestInt());
     }
     struct Col { int kind; int p; juce::String l; juce::StringArray names; int p2; juce::String l2; };
     auto F = [](int p, const char *l) { return Col{ 0, p, l, {}, -1, {} }; };
     auto L = [](int p, const char *l, juce::StringArray n) { return Col{ 1, p, l, std::move(n), -1, {} }; };
     auto Sl = [](int p, const char *l, int p2 = -1, const char *l2 = "") { return Col{ 2, p, l, {}, p2, l2 }; };
     struct Sec { juce::String title; std::vector<Col> cols; float width() const {
-        float x = 16.0f; for (auto &c : cols) x += c.kind == 0 ? FW : c.kind == 1 ? LW : SW; return x; } };
+        float x = 2 * PAD; for (auto &c : cols) x += c.kind == 0 ? FW : c.kind == 1 ? LW : SW; return x; } };
     std::vector<Sec> secs;
     const juce::StringArray OFFON{ "off", "on" };
     for (int o = 0; o < 2; o++) {
@@ -212,7 +214,7 @@ void Palette::layout(float width, float height)
     }
     float y = head.getBottom() + 8.0f;
     const float rowH = (h - BOTTOM - y) / (float)rows.size();
-    const float fh = juce::jlimit(90.0f, 170.0f, rowH - 96.0f);
+    const float fh = juce::jlimit(90.0f, 270.0f, rowH - 114.0f);
     for (auto &row : rows) {
         float total = 0;
         for (auto i : row) total += secs[i].width();
@@ -222,7 +224,7 @@ void Palette::layout(float width, float height)
             auto &sc = secs[i];
             float sw = sc.width() * stretch;
             bands.push_back({ { x, y, sw, rowH }, sc.title });
-            float cx = x + 8.0f * stretch, cy = y + 46.0f;
+            float cx = x + PAD * stretch, cy = y + 60.0f;
             for (auto &c : sc.cols) {
                 float cw = (c.kind == 0 ? FW : c.kind == 1 ? LW : SW) * stretch;
                 if (c.kind == 0) {
@@ -231,21 +233,23 @@ void Palette::layout(float width, float height)
                     f->bare = (sc.title == "OSC 2" && c.l == "phase") || (sc.title == "WAVE ENVELOPE" && c.l == "time 7");
                     f->setBounds((int)std::lround(cx + cw * 0.5f - FW * 0.5f), (int)cy, (int)FW, (int)fh);
                     slots.push_back(f->track().translated((float)f->getX(), (float)f->getY()).expanded(0.0f, 6.0f));
-                    labels.push_back({ { cx + cw * 0.5f, cy + fh + 30.0f }, c.l });
+                    labels.push_back({ { cx + cw * 0.5f, cy + fh + 28.0f }, c.l });
                     addAndMakeVisible(*f); ctrls.push_back(std::move(f));
                 } else if (c.kind == 1) {
                     auto l = std::make_unique<PLeds>(shell, c.p, c.l, c.names);
                     l->setBounds((int)(cx + 4), (int)(cy + 26), (int)(cw - 6), (int)(PLeds::ROW * (float)c.names.size()) + 4);
-                    labels.push_back({ { cx + cw * 0.5f, cy + 14.0f }, c.l });
+                    labels.push_back({ { cx + cw * 0.5f, cy + 16.0f }, c.l });
                     addAndMakeVisible(*l); ctrls.push_back(std::move(l));
                 } else {
                     auto s1 = std::make_unique<PSelect>(shell, [p = c.p] { return p; }, c.l);
                     s1->setBounds((int)(cx + 6), (int)(cy + 24), (int)(cw - 14), 40);
-                    labels.push_back({ { cx + cw * 0.5f, cy + 14.0f }, c.l });
+                    windows.push_back(s1->getBounds().toFloat().reduced(3.0f));
+                    labels.push_back({ { cx + cw * 0.5f, cy + 16.0f }, c.l });
                     addAndMakeVisible(*s1); ctrls.push_back(std::move(s1));
                     if (c.p2 >= 0) {
                         auto s2 = std::make_unique<PSelect>(shell, [p = c.p2] { return p; }, c.l2);
                         s2->setBounds((int)(cx + 6), (int)(cy + 108), (int)(cw - 14), 40);
+                        windows.push_back(s2->getBounds().toFloat().reduced(3.0f));
                         labels.push_back({ { cx + cw * 0.5f, cy + 98.0f }, c.l2 });
                         addAndMakeVisible(*s2); ctrls.push_back(std::move(s2));
                     }
@@ -259,110 +263,62 @@ void Palette::layout(float width, float height)
     setSize((int)w, (int)h);
 }
 
+/* the page's colours and its print, flat (the light comes in the 3D scene, as on the panel) */
+void Palette::paintPrint(juce::Graphics &b) const
+{
+    b.fillAll(C_COAT);
+    const Colour dark(0xff232427);
+    for (auto &bd : bands) {
+        auto r = bd.r.reduced(6.0f);
+        b.setColour(dark); b.fillRoundedRectangle(r, 3.5f);
+        b.setColour(C_INK); b.drawRoundedRectangle(r.reduced(2.2f), 3.0f, 4.4f);
+        auto f = Fonts::get().text(29.0f).withExtraKerningFactor(0.07f);
+        const float tw = juce::GlyphArrangement::getStringWidth(f, bd.title);
+        b.setFont(f); b.drawSingleLineText(bd.title, (int)(r.getX() + 16), (int)(r.getY() + 33));
+        b.fillRect(r.getX() + 16.0f, r.getY() + 38.0f, tw, 2.6f);
+    }
+    b.setFont(Fonts::get().heading(98.0f));
+    b.setColour(Colour(0xffe2202c)); b.drawSingleLineText("///", (int)(head.getX() + 8), (int)(head.getCentreY() + 34));
+    b.setFont(Fonts::get().heading(50.0f).withExtraKerningFactor(0.16f));
+    b.setColour(C_INK); b.drawSingleLineText("UNFASSBAR", (int)(head.getX() + 134), (int)(head.getCentreY() + 6));
+    b.setFont(Fonts::get().text(28.0f).withExtraKerningFactor(0.16f));
+    b.setColour(Colour(0xffee3a40)); b.drawSingleLineText("FADER PAGE", (int)(head.getX() + 136), (int)(head.getCentreY() + 37));
+    b.setColour(C_INK);
+    for (auto &s : slots)
+        for (int q = 0; q <= 10; q++) {
+            const float yy = s.getY() + 6.0f + (s.getHeight() - 12.0f) * (float)q / 10.0f, len = (q % 5 == 0) ? 10.0f : 6.0f;
+            b.drawLine(s.getX() - 7.0f - len, yy, s.getX() - 7.0f, yy, (q % 5 == 0) ? 2.0f : 1.4f);
+        }
+    auto f = Fonts::get().text(22.0f);
+    for (auto &l : labels) {
+        /* (no wider than the room to its neighbours on the same line: squeezed a little, never into them) */
+        float room = 1.0e6f;
+        for (auto &o : labels) if (&o != &l && std::abs(o.at.y - l.at.y) < 4.0f && std::abs(o.at.x - l.at.x) > 1.0f) room = std::min(room, std::abs(o.at.x - l.at.x) - 9.0f);
+        const auto t = titled(l.s);
+        const float tw = juce::GlyphArrangement::getStringWidth(f, t);
+        b.setFont(tw > room ? f.withHorizontalScale(juce::jmax(0.7f, room / tw)) : f);
+        b.drawText(t, juce::Rectangle<float>(l.at.x - 100.0f, l.at.y - 20.0f, 200.0f, 26.0f), juce::Justification::centred, false);
+    }
+}
+
+std::vector<Bake> Palette::bakeParts() const
+{
+    std::vector<Bake> v;
+    for (auto &s : slots) v.push_back({ "slot", s });
+    for (auto &s : windows) v.push_back({ "window", s.expanded(3.0f) });
+    v.push_back({ "window", display.getBounds().toFloat().expanded(9.0f, 8.0f) });
+    v.push_back({ "key", juce::Rectangle<float>(Button::KW, Button::KH).withCentre(back.getBounds().toFloat().getCentre()) });
+    return v;
+}
+
 void Palette::paint(juce::Graphics &g)
 {
-    float sc = juce::jlimit(1.0f, 2.5f, std::ceil(g.getInternalContext().getPhysicalPixelScaleFactor() * 2.0f) / 2.0f);
-    if (!bg.isValid() || bgScale < sc - 0.01f) {
-        /* the same blue steel with its flake; where hands go to the faders, a little polish and a fingerprint or two
-           (never on a cap: the caps are drawn on top) */
-        std::vector<juce::Rectangle<float>> wear;
-        std::vector<um_art::Print> prints;
-        for (size_t k = 0; k < bands.size(); k += 3) wear.push_back(bands[k].r.reduced(bands[k].r.getWidth() * 0.3f, 60.0f));
-        for (size_t k = 1; k < bands.size(); k += 4)
-            prints.push_back({ { bands[k].r.getCentreX() + 30.0f, bands[k].r.getBottom() - 34.0f }, 8.5f, 0.3f * (float)k, (juce::uint32)(40 + k) });
-        auto coat = um_art::paint((int)w, (int)h, sc, C_COAT, 0x7B3u, um_art::LAMP, wear, prints, nullptr, 0.8f, 0.3f);
-        bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), false);
+    const float sc = juce::jlimit(0.2f, 2.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    if (!bg.isValid() || std::abs(bgScale - sc) > 0.004f) {
+        bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), true);
         juce::Graphics b(bg);
         b.addTransform(juce::AffineTransform::scale(sc));
-        b.fillAll(Colour(0xff0a0a0c));
-        juce::Path unit;
-        unit.addRoundedRectangle(3.0f, 3.0f, w - 6.0f, h - 8.0f, 18.0f);
-        {
-            juce::Graphics::ScopedSaveState ss(b);
-            b.reduceClipRegion(unit);
-            b.drawImage(coat, { 0, 0, w, h });
-            juce::ColourGradient top(Colour(0x40ffffff), 0, 4, Colour(0x00ffffff), 0, 26, false);
-            b.setGradientFill(top); b.fillRect(0.0f, 0.0f, w, 26.0f);
-            juce::ColourGradient bot(Colour(0x00000000), 0, h - 34, Colour(0x70000000), 0, h - 4, false);
-            b.setGradientFill(bot); b.fillRect(0.0f, h - 34.0f, w, 34.0f);
-        }
-        b.setColour(Colour(0xa0000000)); b.strokePath(unit, juce::PathStrokeType(2.0f));
-        for (auto c : { juce::Point<float>(24, 24), juce::Point<float>(w - 24, 24), juce::Point<float>(24, h - 28), juce::Point<float>(w - 24, h - 28) })
-            um_art::screw(b, c, 8.0f, (juce::uint32)(c.x * 3 + c.y), true);
-        /* years of use: the coat chipped at a few frame corners, a scratch here and there where a cap was pushed past */
-        juce::Random rnd(0x5EEDu);
-        for (size_t k = 0; k < bands.size(); k++) {
-            if (k % 4 == 1) {
-                const int cn = (int)((k / 4) % 4);
-                auto r = bands[k].r.reduced(8.0f);
-                float cw = 14.0f + 8.0f * rnd.nextFloat(), chh = 10.0f + 6.0f * rnd.nextFloat();
-                juce::Rectangle<float> cr(cn & 1 ? r.getRight() - cw : r.getX(), cn & 2 ? r.getBottom() - chh : r.getY(), cw, chh);
-                um_art::chip(b, cr, cn, (juce::uint32)(0xC10u + k));
-            }
-            if (k % 4 == 2) um_art::scratch(b, { bands[k].r.getX() + bands[k].r.getWidth() * (0.25f + 0.5f * rnd.nextFloat()), bands[k].r.getBottom() - 42.0f },
-                                             -0.2f + 0.4f * rnd.nextFloat(), 18.0f + 30.0f * rnd.nextFloat(), 0.15f, 0.35f, (juce::uint32)(0x5C0u + k));
-        }
-        /* the style of the panel: a double white frame round it all, the sections in thick white, their names on
-           white plates in the blue */
-        {
-            auto outer = juce::Rectangle<float>(14, 14, w - 28, h - 32);
-            b.setColour(Colour(0x40000000)); b.drawRoundedRectangle(outer.translated(0.8f, 1.2f), 14.0f, 6.0f);
-            b.setColour(C_INK); b.drawRoundedRectangle(outer, 14.0f, 6.0f);
-            b.setColour(C_INK.withAlpha(0.85f)); b.drawRoundedRectangle(outer.reduced(10.0f), 9.0f, 1.6f);
-        }
-        for (auto &bd : bands) {
-            auto r = bd.r.reduced(8.0f);
-            b.setColour(Colour(0x38000000)); b.drawRoundedRectangle(r.translated(0.8f, 1.2f), 10.0f, 3.5f);
-            b.setColour(C_INK); b.drawRoundedRectangle(r, 10.0f, 3.5f);
-            auto f = Fonts::get().heading(21.0f);
-            float tw = juce::GlyphArrangement::getStringWidth(f, bd.title);
-            auto plate = juce::Rectangle<float>(r.getX() + 14.0f, r.getY() - 14.0f, tw + 26.0f, 28.0f);
-            b.setColour(Colour(0x40000000)); b.fillRoundedRectangle(plate.translated(0.8f, 1.2f), 14.0f);
-            b.setColour(C_INK); b.fillRoundedRectangle(plate, 14.0f);
-            b.setFont(f);
-            b.setColour(C_COAT.darker(0.3f)); b.drawSingleLineText(bd.title, (int)(plate.getX() + 13), (int)(plate.getCentreY() + 7.5f));
-        }
-        /* the head: the name, the display's bezel, PANEL */
-        {
-            auto r = head;
-            b.setColour(C_INK); b.drawRoundedRectangle(r, 8.0f, 3.5f);
-            b.setFont(Fonts::get().heading(84.0f));
-            b.setColour(Colour(0xffe8392a)); b.drawSingleLineText("///", (int)(r.getX() + 26), (int)(r.getCentreY() + 30));
-            b.setFont(Fonts::get().heading(30.0f));
-            b.setColour(C_INK); b.drawSingleLineText("U N F A S S B A R", (int)(r.getX() + 110), (int)(r.getCentreY() + 2));
-            b.setFont(Fonts::get().print(18.0f));
-            b.setColour(C_INK); b.drawSingleLineText("f a d e r   p a g e", (int)(r.getX() + 112), (int)(r.getCentreY() + 32));
-            um_art::recess(b, display.getBounds().toFloat().expanded(9.0f, 8.0f), 6.0f, 5.0f);
-            b.setColour(Colour(0xff030406)); b.fillRoundedRectangle(display.getBounds().toFloat().expanded(5.0f, 4.0f), 3.0f);
-            auto pf = Fonts::get().print(18.0f);
-            b.setFont(pf);
-            auto c = back.getBounds().toFloat().getCentre();
-            float tw = juce::GlyphArrangement::getStringWidth(pf, "panel");
-            b.setColour(C_INK); b.drawSingleLineText("panel", (int)std::lround(c.x - tw * 0.5f), (int)std::lround(c.y + 56.0f));
-        }
-        /* each fader's slot: cut into the steel, its scale printed beside it in white, rubbed thin where thumbs go */
-        for (size_t k = 0; k < slots.size(); k++) {
-            auto s = slots[k];
-            um_art::recess(b, s.expanded(2.5f, 1.5f), 3.0f, 3.0f);
-            um_art::sliderSlot(b, s);
-            const float worn = 0.55f + 0.45f * rnd.nextFloat();
-            for (int q = 0; q <= 10; q++) {
-                float yy = s.getY() + 6.0f + (s.getHeight() - 12.0f) * (float)q / 10.0f;
-                float len = (q % 5 == 0) ? 10.0f : 6.0f;
-                float a = (q >= 3 && q <= 7) ? worn * (0.75f + 0.25f * rnd.nextFloat()) : 0.9f + 0.1f * rnd.nextFloat();
-                b.setColour(Colour(0x30000000).withMultipliedAlpha(a)); b.drawLine(s.getX() - 6.0f - len + 0.4f, yy + 0.6f, s.getX() - 6.0f + 0.4f, yy + 0.6f, 1.4f);
-                b.setColour(C_INK.withAlpha(0.85f * a)); b.drawLine(s.getX() - 6.0f - len, yy, s.getX() - 6.0f, yy, (q % 5 == 0) ? 1.8f : 1.2f);
-            }
-            b.setColour(Colour(0x24301e08));
-            b.fillEllipse(s.getCentreX() - 4.0f, s.getBottom() - 6.0f, 8.0f, 5.0f);
-        }
-        auto f = Fonts::get().print(17.0f);
-        b.setFont(f);
-        for (auto &l : labels) {
-            float tw = juce::GlyphArrangement::getStringWidth(f, l.s);
-            b.setColour(Colour(0x30000000)); b.drawSingleLineText(l.s, (int)std::lround(l.at.x - tw * 0.5f + 0.5f), (int)std::lround(l.at.y + 0.7f));
-            b.setColour(C_INK); b.drawSingleLineText(l.s, (int)std::lround(l.at.x - tw * 0.5f), (int)std::lround(l.at.y));
-        }
+        um_art::baked(b, um_art::FADERS, { 0, 0, w, h });
         bgScale = sc;
     }
     g.drawImage(bg, { 0, 0, w, h });

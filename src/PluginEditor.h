@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (UNFASSBAR M) */
-/* UNFASSBAR M's face: the desktop synth as it stands (2600 x 1240 units, scaled to the window), in its blue metal:
- * the sound section (the big encoder, STORE, COMPARE, FADERS), the display with its eight mode keys above it and its
- * four encoders under it, the two wavetable oscillators (each with its double knob: the black ring the wavetable,
- * the red dial the start wave), the LFOs; under them the mixer, the analogue filter, the envelopes (SELECT chooses
- * what the two rows of four knobs reach: the VCF and VCA ADSRs, the WAVE envelope's points 1-4 or 5-8, the FREE
- * envelope), the VCA with glide and the master volume, the arpeggiator.
+/* UNFASSBAR M's face: the desktop synth as it stands (2100 x 1320 units, scaled to the window): blue powder-coated
+ * steel, its sections printed on in dark ink with thick white frames - the two wavetable oscillators on the left (each
+ * with its double knob: the black ring the wavetable, the red cap the start wave), the mixer and the arpeggiator beside
+ * them, the display with its eight mode keys over it and its four silver encoders under it, the sound section on the
+ * right; the filter (the big silver cutoff), the VCA, glide and the output under the display; the LFOs and the envelopes
+ * along the bottom (SELECT chooses what the eight knobs reach: the table printed over them says it). The knobs, keys and
+ * LEDs are 3D models rendered under one lamp (tools/parts, res/parts).
  *
  * It works the hardware's way: a mode key puts its section's pages in the display (again: the next page), the PAGE
  * encoder steps through them, the four encoders edit the four values shown. Every knob: drag (Shift: fine),
@@ -36,7 +37,6 @@ struct Fonts {
     juce::Font text(float h) const;        /* the display, the popups */
 };
 
-void releasePanelImages();
 struct UiResources { UiResources() = default; ~UiResources(); };
 
 class Shell;
@@ -70,11 +70,18 @@ protected:
     int drawnIndex = -2;
 };
 
-/* a knob: black (0), the wavetable knob's black ring (1, its hole for the red dial), the red dial (2) */
+/* what a knob is made of: big and small black caps, the small silver ones, the big silver cutoff, the wavetable's black
+   ring, the red cap in it. Its body is in the panel's photograph (it stands still under the lamp, seen from above); the
+   knob draws its line, which turns. */
+enum KnobKind { KN_BIG, KN_SMALL, KN_SILVER, KN_CUTOFF, KN_RING, KN_RED, NKINDS };
+constexpr float KNOB_R[NKINDS] = { 48, 33, 33, 68, 76, 49 };
+/* one thing of the 3D scene, as the plugin lays it out (for tools/parts/render_panel.py) */
+struct Bake { juce::String type; juce::Rectangle<float> r; };
+juce::String bakeText(int w, int h, const std::vector<Bake> &parts);
 class Knob : public Control
 {
 public:
-    Knob(Shell &s, std::function<int()> t, juce::String label, float d, int style = 0);
+    Knob(Shell &s, std::function<int()> t, juce::String label, KnobKind k);
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
@@ -82,35 +89,42 @@ public:
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
     bool hitTest(int x, int y) override;
-    float diameter, hole = 0, lift = 0;   /* (lift: the red dial stands on the ring) */
-    int style;
+    float R() const { return KNOB_R[kind]; }
+    juce::Point<float> centre() const { return getBounds().toFloat().getCentre(); }   /* (its top's middle) */
+    KnobKind kind;
+    float holeR = 0;                         /* (the ring: the red cap in its middle) */
 private:
     float startV = 0;
-    juce::uint32 seed;
 };
+
+/* the red cap that stands on the wavetable knob's ring (a kind of its own: it lies on another knob on purpose) */
+class Dial : public Knob { public: using Knob::Knob; };
 
 /* an encoder: endless, it steps */
 class Encoder : public juce::Component
 {
 public:
-    Encoder(Shell &s, float d, std::function<void(int, bool)> step) : shell(s), diameter(d), onStep(std::move(step)) {}
+    Encoder(Shell &s, KnobKind k, std::function<void(int, bool)> step) : kind(k), shell(s), onStep(std::move(step)) {}
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseDrag(const juce::MouseEvent &) override;
     void mouseUp(const juce::MouseEvent &) override { grip.letGo(); }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
-    bool hitTest(int x, int y) override { return getLocalBounds().getCentre().getDistanceFrom({ x, y }) < (int)(diameter * 0.5f) + 8; }
+    bool hitTest(int x, int y) override { return getLocalBounds().getCentre().getDistanceFrom({ x, y }) < (int)KNOB_R[kind] + 4; }
     float angle = 0.4f;
+    KnobKind kind;
+    juce::Point<float> centre() const { return getBounds().toFloat().getCentre(); }
     std::function<int()> param;              /* (the parameter it edits now: for the host's menu on a right-click) */
 private:
     Shell &shell;
-    float diameter, acc = 0, lastY = 0;
+    float acc = 0, lastY = 0;
     swtd::Grip grip;
     std::function<void(int, bool)> onStep;
     void step(int d, bool fine);
 };
 
-/* a key with its LED above it */
+/* a key: black silicone, its name cut into it; lit, the light comes through the name and out of the gap round it. Room round it for its glow (KM), a
+   click only on the cap */
 class Button : public juce::Component
 {
 public:
@@ -122,12 +136,13 @@ public:
     void mouseDown(const juce::MouseEvent &) override;
     void mouseUp(const juce::MouseEvent &) override;
     bool refresh();
-    juce::String name;
-    bool down = false, ledLeft = false, ledOnly = false;   /* (ledOnly: just the LED, no key) */
-    juce::Colour ledColour{ 0xffff3020 };
+    bool hitTest(int x, int y) override;
+    juce::Point<float> centre() const { return getBounds().toFloat().getCentre(); }
+    juce::String name, legend;
+    bool down = false, ledOnly = false;      /* (ledOnly: just the LED, no key) */
     float shown = -1;
     juce::uint32 seed;
-    static constexpr float KW = 46.0f, KH = 30.0f;
+    static constexpr float KW = 76.0f, KH = 34.0f, KM = 24.0f, FRAME = 1.8f;   /* (FRAME: the gap round the cap) */
 };
 
 /* the display: a graphic screen - the page (its title, a picture of what it edits, its four values over the four
@@ -159,7 +174,9 @@ public:
     explicit PanelView(Shell &s);
     ~PanelView() override;
     void paint(juce::Graphics &) override;
-    void renderFaceNow(float scale);
+    void renderFaceNow(float scale) { composeFace(scale); }
+    void paintPrint(juce::Graphics &) const;     /* (for the 3D scene: the steel's colours and the print, flat) */
+    std::vector<Bake> bakeParts() const;
     std::vector<szoom::Section> zoomSections() const;
     juce::Rectangle<float> sectionArea(const juce::String &name) const;
     /* (for the layout test: every part's box as seen, the sections' frames) */
@@ -171,38 +188,36 @@ public:
     std::vector<Button *> buttons;
     std::vector<Encoder *> encoders;
     szoom::Sharp sharp;                      /* (the section zoom: the shown section drawn sharp) */
-    static constexpr float W = 2600.0f, H = 1240.0f;
+    static constexpr float W = 2100.0f, H = 1320.0f;
 private:
     Shell &shell;
     std::vector<std::unique_ptr<juce::Component>> owned;
     struct Text { juce::Point<float> at; juce::String s; float size; int just; juce::Colour c; int font; float kern; };
     std::vector<Text> texts;
-    struct Frame { juce::Rectangle<float> r; int kind; };    /* 0: a section, 1: the display's window, 2: a printed box */
-    std::vector<Frame> frames;
-    struct Scale { juce::Point<float> c; float r; int steps; bool centre; };
-    std::vector<Scale> scales;
-    struct Section { juce::Rectangle<float> r, title; juce::String name; };
+    juce::Rectangle<float> window;           /* the display's bezel */
+    struct Rule { juce::Point<float> a, b; };                /* a printed line */
+    std::vector<Rule> rules;
+    struct Section { juce::Rectangle<float> r, title; juce::String name; bool dark; };
+    struct Icon { juce::Point<float> c; bool ring; };
+    std::vector<Icon> icons;                 /* (the wavetable knob's two little pictures) */
     std::vector<Section> sections;
     juce::Image face, tag;
-    float faceScale = 0;
-    std::thread upgrader;
-    std::atomic<bool> abortUpgrade{ false };
-    std::atomic<juce::Image *> upgraded{ nullptr };
-    float upgradedScale = 0;
-    void takeUpgrade();
-    bool upgrading = false;
-    Knob *knob(std::function<int()> t, const juce::String &label, float x, float y, float d, int steps = 11, bool centre = false);
+    float faceScale = 0, wantScale = 0;
+    juce::uint32 wantAt = 0;
+    Knob *knob(std::function<int()> t, const juce::String &label, float x, float y, KnobKind k, bool bipolar = false);
     void dual(int osc, float x, float y);
-    Button *button(const juce::String &name, float x, float y, const juce::String &label, std::function<void()> press,
+    Button *button(const juce::String &name, float x, float y, const juce::String &legend, std::function<void()> press,
                    std::function<float()> lit);
-    Encoder *encoder(float x, float y, float d, std::function<void(int, bool)> step);
+    Button *led(const juce::String &name, float x, float y, std::function<void()> press, std::function<float()> lit);
+    Encoder *encoder(float x, float y, KnobKind k, std::function<void(int, bool)> step);
+    juce::Font fontFor(const Text &t) const;
     void text(float x, float y, juce::String s, float size, juce::Colour c, int just = 1, int font = 0, float kern = 0.02f)
     { texts.push_back({ { x, y }, std::move(s), size, just, c, font, kern }); }
-    void section(juce::Rectangle<float> r, const juce::String &name);
+    void rule(float x0, float y0, float x1, float y1) { rules.push_back({ { x0, y0 }, { x1, y1 } }); }
+    void section(juce::Rectangle<float> r, const juce::String &name, bool dark = true);
     void build();
     void composeFace(float s);
-    void startUpgrade(float s);
-    void paintFace(juce::Graphics &, const juce::Image &coat, juce::Rectangle<float> coatArea);
+    void paintFace(juce::Graphics &);
 };
 
 /* ---------------------------------------------------------------- the fader page (as on JD-NEIN, SCHULTZ) --- */
@@ -250,8 +265,11 @@ public:
     void layout(float width, float height);
     void paint(juce::Graphics &) override;
     void tick();
+    void paintPrint(juce::Graphics &) const;
+    std::vector<Bake> bakeParts() const;
     Display display;
     Button back;                             /* PANEL: the panel again */
+    static constexpr float W = 2600.0f, H = W * PanelView::H / PanelView::W;   /* (its own units: it holds more) */
 private:
     Shell &shell;
     float w = 0, h = 0;
@@ -261,7 +279,7 @@ private:
     std::vector<Band> bands;
     struct Label { juce::Point<float> at; juce::String s; };
     std::vector<Label> labels;
-    std::vector<juce::Rectangle<float>> slots;
+    std::vector<juce::Rectangle<float>> slots, windows;
     juce::Image bg;
     float bgScale = 0;
 };
@@ -282,6 +300,7 @@ public:
 
     /* the envelopes' SELECT: 0 VCF / VCA, 1 WAVE 1-4, 2 WAVE 5-8, 3 FREE */
     int envSel = 0;
+    int arpBeforeHold = 0;                   /* (HOLD off: the arp's mode as it was) */
     int envKnob(int row, int k) const;       /* the parameter a knob of the envelope section reaches (row 0 left, 1 right) */
 
     /* the display */
@@ -311,7 +330,7 @@ public:
 
     Palette palette;                         /* (made before the panel: under it when a section is zoomed) */
     PanelView panel;
-    szoom::Driver zoom{ *this, panel, PanelView::W, PanelView::H, juce::Colour(0xffe8392a), juce::Colour(0xff1d4a80), &panel.sharp };
+    szoom::Driver zoom{ *this, panel, PanelView::W, PanelView::H, juce::Colour(0xffe8392a), juce::Colour(0xff16254a), &panel.sharp };
     std::unique_ptr<juce::TextEditor> nameEntry;
 private:
     void timerCallback() override;
@@ -329,6 +348,7 @@ public:
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0b0b0d)); }
     um_ui::Shell &getShell() { return shell; }
     void fitLayout();
+    static constexpr float REF = 2340.0f;       /* the window's width at 100 % (the kept size is a share of this) */
 private:
     UmProcessor &proc;
     juce::SharedResourcePointer<um_ui::UiResources> resources;
