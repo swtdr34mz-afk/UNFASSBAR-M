@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.5
 - Fix: turning the encoders under the display writes one clean automation move, from the press to the release (it was one per click). <!-- no-announce -->
 
 ## 1.4
