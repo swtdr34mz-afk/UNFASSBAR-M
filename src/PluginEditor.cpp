@@ -598,7 +598,7 @@ void Display::paint(juce::Graphics &g)
         g.drawText(S.message2, box.reduced(14, 4), juce::Justification::centredTop);
     }
     }
-    um_art::glass(g, r);
+    um_art::glass(g, r, compact);
 }
 
 void Display::mouseDown(const juce::MouseEvent &e)

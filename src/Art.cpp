@@ -50,7 +50,7 @@ static const std::vector<Image> &partLevels(PartId id)
     if (v.empty()) {
 #define P(n) { BinaryData::n##_png, BinaryData::n##_pngSize }
         static const struct { const char *d; int n; } SRC[NPARTS] = { { BinaryData::panel_jpg, BinaryData::panel_jpgSize }, { BinaryData::faders_jpg, BinaryData::faders_jpgSize },
-                                                                      P(led0), P(led1), P(cap0), P(cap1), P(cap2), P(cap3) };
+                                                                      P(led0), P(led1), P(cap0), P(cap1), P(cap2), P(cap3), P(glass_panel), P(glass_faders) };
 #undef P
         auto im = juce::ImageFileFormat::loadFrom(SRC[id].d, (size_t)SRC[id].n).convertedToFormat(Image::ARGB);
         v.push_back(im);
@@ -93,32 +93,29 @@ void part(juce::Graphics &g, PartId id, juce::Point<float> c, float width, float
 
 void baked(juce::Graphics &g, PartId id, juce::Rectangle<float> r) { part(g, id, r.getTopLeft(), r.getWidth(), 0.0f); }
 
-void glass(juce::Graphics &g, juce::Rectangle<float> r)
+void glass(juce::Graphics &g, juce::Rectangle<float> r, bool faders)
 {
     juce::Graphics::ScopedSaveState ss(g);
     g.reduceClipRegion(r.toNearestInt());
-    {
-        juce::Graphics::ScopedSaveState s2(g);
-        /* lighter at the top, the bezel's shadow along the bottom and down the left */
-        g.setGradientFill(juce::ColourGradient(Colours::white.withAlpha(0.05f), 0.0f, r.getY(), Colours::transparentWhite, 0.0f, r.getY() + r.getHeight() * 0.45f, false)); g.fillRect(r);
-        g.setGradientFill(juce::ColourGradient(Colours::transparentBlack, 0.0f, r.getBottom() - r.getHeight() * 0.2f, Colours::black.withAlpha(0.35f), 0.0f, r.getBottom(), false)); g.fillRect(r);
-        g.setGradientFill(juce::ColourGradient(Colours::black.withAlpha(0.35f), r.getX(), 0.0f, Colours::transparentBlack, r.getX() + 12.0f, 0.0f, false)); g.fillRect(r);
-        /* the lamp (upper left) blurred in the glass: a broad soft patch, no edges, leaning as the light comes in */
-        juce::Point<float> c(r.getX() + r.getWidth() * 0.24f, r.getY() + r.getHeight() * 0.22f);
-        const float w = juce::jmax(r.getWidth() * 0.62f, r.getHeight() * 1.5f);
-        g.addTransform(juce::AffineTransform::scale(1.0f, 0.40f, c.x, c.y).followedBy(juce::AffineTransform::rotation(-0.42f, c.x, c.y)));
-        juce::ColourGradient lamp(Colour(0xfff2f5ff).withAlpha(0.105f), c.x, c.y, Colour(0x00f2f5ff), c.x + w * 0.5f, c.y, true);
-        lamp.addColour(0.35, Colour(0xfff2f5ff).withAlpha(0.065f)); lamp.addColour(0.7, Colour(0xfff2f5ff).withAlpha(0.016f));
-        g.setGradientFill(lamp); g.fillEllipse(juce::Rectangle<float>(w, w).withCentre(c));
+    /* the bezel's shadow along the top and the left (the lamp stands there), the picture a touch darker at the far end */
+    g.setGradientFill(juce::ColourGradient(Colours::black.withAlpha(0.45f), 0.0f, r.getY(), Colours::transparentBlack, 0.0f, r.getY() + 7.0f, false)); g.fillRect(r);
+    g.setGradientFill(juce::ColourGradient(Colours::black.withAlpha(0.35f), r.getX(), 0.0f, Colours::transparentBlack, r.getX() + 7.0f, 0.0f, false)); g.fillRect(r);
+    baked(g, faders ? GLASS_FADERS : GLASS_PANEL, r);
+    /* dust on it: motes, seen best where the lamp is; two fine hairs */
+    Rng rn(faders ? 0x0F1Du : 0x0F0Du);
+    const int n = (int)(r.getWidth() * r.getHeight() / 2100.0f);
+    for (int k = 0; k < n; k++) {
+        const float x = rn.next(), y = rn.next(), lit = std::exp(-((x - 0.22f) * (x - 0.22f) * 7.0f + y * y * 2.5f)), z = 0.35f + 0.75f * rn.next() * rn.next();
+        g.setColour(Colour(0xffe9ecf2).withAlpha((0.05f + 0.20f * lit) * (0.4f + 0.6f * rn.next())));
+        g.fillEllipse(r.getX() + x * r.getWidth(), r.getY() + y * r.getHeight(), z, z * (0.7f + 0.4f * rn.next()));
     }
-    /* a little dust, mostly by the edges */
-    Rng rn(0x0F0Du);
-    for (int k = 0; k < 26; k++) {
-        float x = rn.next(), y = rn.next();
-        if (k % 4) (k & 1 ? x : y) = (k & 2) ? 0.012f + 0.03f * rn.next() : 0.96f + 0.03f * rn.next();
-        g.setColour(Colours::white.withAlpha(0.05f + 0.09f * rn.next()));
-        g.fillEllipse(r.getX() + x * r.getWidth(), r.getY() + y * r.getHeight(), 0.5f + 0.9f * rn.next(), 0.5f + 0.6f * rn.next());
-    }
+    auto hair = [&](float x, float y, float a, float bend, float len) {
+        juce::Path p; p.startNewSubPath(x, y);
+        for (int k = 0; k < 14; k++) { x += std::cos(a) * len / 14.0f; y += std::sin(a) * len / 14.0f; a += bend * (0.6f + 0.07f * (float)k); p.lineTo(x, y); }
+        g.setColour(Colour(0xffe9ecf2).withAlpha(0.20f)); g.strokePath(p, juce::PathStrokeType(0.42f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    };
+    hair(r.getX() + r.getWidth() * 0.415f, r.getY() + r.getHeight() * 0.235f, 0.5f, 0.10f, 26.0f);
+    if (!faders) hair(r.getX() + r.getWidth() * 0.86f, r.getY() + r.getHeight() * 0.60f, -0.9f, -0.07f, 19.0f);
 }
 
 void sticker(juce::Graphics &g, juce::Rectangle<float> st, const juce::Image &tag)

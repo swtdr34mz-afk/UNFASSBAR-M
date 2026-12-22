@@ -2,7 +2,7 @@
 """UNFASSBAR M photographed from straight above: the whole instrument as one 3D scene, rendered with Blender's Cycles.
      um_render --bake tools/parts/layout          (the print and every part's place, from the plugin's own layout)
      pip install bpy opencv-python-headless
-     python3 tools/parts/render_panel.py panel|faders|sprites [res/baked]        PPU=2 SAMPLES=128
+     python3 tools/parts/render_panel.py panel|faders|glass_panel|glass_faders|sprites [res/baked]        PPU=2 SAMPLES=128
    Powder-coated folded steel with its silkscreen, turned and blasted aluminium caps (black, silver, wine red), silicone
    keys in their cut-outs, windows of black glass, slots; one big softbox at the upper left, a strip at the right. Lengths
    are panel units (the instrument is 440 mm wide: 1 mm is about 4.8); y runs up here, down in the plugin."""
@@ -91,7 +91,7 @@ def cap_mat(name, col, rough, metal, grain, sparkle, spec=0.5, dust=True):
     if dust:
         v = m.n("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = 0.11; m.l(m.co, v.inputs["Vector"])
         s = m.n("ShaderNodeSeparateColor"); m.l(v.outputs["Color"], s.inputs[0])
-        f = m.mul(m.rng(v.outputs["Distance"], 0.035, 0.060, 1.0, 0.0), m.rng(s.outputs[0], 0.80, 0.82, 0.0, 0.42)); m.over(c, f, (0.42, 0.41, 0.38))
+        f = m.mul(m.rng(v.outputs["Distance"], 0.035, 0.060, 1.0, 0.0), m.rng(s.outputs[0], 0.72, 0.74, 0.0, 0.50)); m.over(c, f, (0.42, 0.41, 0.38))
     m.l(m.rng(thumb, 0.35, 0.65, rough - 0.025, rough + 0.02), m.p.inputs["Roughness"])
     m.bump(g, grain * 1.6, 0.35); return m.m
 
@@ -166,8 +166,8 @@ def materials():
     M["silver"] = [cap_mat("silver", (0.60, 0.605, 0.615), 0.44, 0.92, 0.20, 0.10), Mat("silverwall", (0.62, 0.62, 0.63), 0.36, 1.0).m, edge_mat("silveredge", (0.86, 0.86, 0.87), (0.95, 0.95, 0.95), 0.22, 1.0, 0.7)]
     M["red"] = [cap_mat("red", (0.40, 0.012, 0.030), 0.40, 0.88, 0.14, 0.14), Mat("redwall", (0.40, 0.010, 0.026), 0.32, 1.0).m, edge_mat("rededge", (0.78, 0.075, 0.10), (0.93, 0.80, 0.80), 0.20, 1.0, 0.70)]
     r = Mat("rubber", (0.0125, 0.0125, 0.0135), 0.55, 0.0, 0.42).off(); g = r.noise(0.9, 3.0); wear = r.noise(0.05, 2.0); r.shade((0.0135, 0.0135, 0.0145), r.mul(r.rng(g, 0.3, 0.7, 0.85, 1.15), r.rng(wear, 0.35, 0.65, 0.85, 1.35)))
-    r.l(r.rng(wear, 0.35, 0.65, 0.60, 0.42), r.p.inputs["Roughness"]); r.bump(g, 0.10, 0.3); M["rubber"] = r.m
-    M["glass"] = Mat("glass", (0.0010, 0.0010, 0.0013), 0.08, 0.0, 0.22).m; M["bezel"] = Mat("bezel", (0.006, 0.006, 0.0065), 0.38).m; M["dark"] = Mat("dark", (0.002, 0.002, 0.002), 0.9, 0.0, 0.1).m
+    r.l(r.rng(wear, 0.35, 0.65, 0.57, 0.48), r.p.inputs["Roughness"]); r.bump(g, 0.10, 0.3); M["rubber"] = r.m
+    g = Mat("glass", (0.0010, 0.0010, 0.0013), 0.11, 0.0, 0.085); g.l(g.rng(g.noise(0.009, 3.0, 0.6), 0.3, 0.7, 0.095, 0.135), g.p.inputs["Roughness"]); g.bump(g.noise(0.005, 1.0), 0.10, 2.2); M["glass"] = g.m; M["bezel"] = Mat("bezel", (0.006, 0.006, 0.0065), 0.38).m; M["dark"] = Mat("dark", (0.002, 0.002, 0.002), 0.9, 0.0, 0.1).m
     l = Mat("lens", (0.10, 0.008, 0.008), 0.08, 0.0, 0.6); M["lens"] = l.m; M["chrome"] = Mat("chrome", (0.55, 0.55, 0.57), 0.2, 1.0).m
     return M
 
@@ -192,18 +192,36 @@ def led(s, M, at, on=False):
     lathe(s, [(6.4, 0.0, 0), (6.4, 0.9, 0), (6.0, 1.2, 0), (5.2, 1.2, 0), (5.0, 0.5, 0)], [M["bezel"]], at, 96)
     lathe(s, [(4.9, 0.2, 0)] + [(4.9 * math.cos(math.radians(a)), 0.6 + 3.2 * math.sin(math.radians(a)), 0) for a in range(0, 86, 8)] + [(0.001, 3.8, 0)], [lens], at, 96)
 
-def dusty(png, w, h, seed):
-    """the print with a few weeks on it: motes, a hair or two, the ink a touch uneven (all under the parts)"""
+def dusty(png, w, h, seed, parts):
+    """the print with a few weeks on it: motes (more of them along the parts, where no cloth gets to), fine hairs and lint,
+    each with its breath of shadow; none across the lettering"""
     im = cv2.imread(png, cv2.IMREAD_COLOR); k = im.shape[1] / w; r = random.Random(seed); H, W = im.shape[:2]
-    lay = np.zeros((H, W), np.uint8)
-    for _ in range(int(w * h / 3300)):
-        z = 0.16 + 0.42 * r.random() ** 2.5; cv2.circle(lay, (int(r.random() * W * 8), int(r.random() * H * 8)), max(4, int(z * k * 8)), int(40 + 90 * r.random()), -1, cv2.LINE_AA, 3)
-    for _ in range(11):
-        x, y, a, c = r.random() * W, r.random() * H, r.random() * 6.28, r.uniform(-0.09, 0.09); p = []
-        for _ in range(r.randint(9, 24)): p.append((x * 8, y * 8)); x += math.cos(a) * 1.5 * k; y += math.sin(a) * 1.5 * k; a += c + r.uniform(-0.08, 0.08)
-        cv2.polylines(lay, [np.array(p, np.int32)], False, int(60 + 50 * r.random()), 1, cv2.LINE_AA, 3)
-    a = cv2.merge([lay] * 3); im = cv2.add(cv2.subtract(im, cv2.multiply(im, a, scale=1 / 255 * 0.6)), cv2.multiply(np.full_like(im, 176), a, scale=1 / 255 * 0.6))
-    f = "/tmp/um_print_%s.png" % WHAT; cv2.imwrite(f, im); return f
+    lay = np.zeros((H, W), np.uint8); shade = np.zeros((H, W), np.uint8); white = cv2.dilate((im.min(axis=2) > 120).astype(np.uint8), np.ones((55, 55), np.uint8))      # (well clear of the lettering: beside a word it would read as a bracket)
+    def mote(x, y, big=1.0):
+        z = (0.20 + 0.62 * r.random() ** 3) * big; q = (int(x * k * 8), int(y * k * 8)); R = max(5, int(z * k * 8))
+        cv2.circle(shade, (q[0] + int(3.2 * k), q[1] + int(3.6 * k)), R, 90, -1, cv2.LINE_AA, 3); cv2.circle(lay, q, R, int(70 + 120 * r.random()), -1, cv2.LINE_AA, 3)
+    for _ in range(int(w * h / 1700)): mote(r.random() * w, r.random() * h)
+    for t, x, y, pw, ph in parts:                                     # along the foot of the parts
+        if t == "slot": continue
+        for _ in range(int((pw + ph) / 11)):
+            d = 1.5 + 9 * r.random() ** 2
+            if t in HEIGHT: a = r.random() * 6.283; mote(x + pw / 2 + math.cos(a) * (pw / 2 + d), y + ph / 2 + math.sin(a) * (ph / 2 + d), 0.8)
+            else:
+                e = r.randrange(4); u = r.random(); mote(x + u * pw if e < 2 else (x - d if e == 2 else x + pw + d), (y - d if e == 0 else y + ph + d) if e < 2 else y + u * ph, 0.8)
+    n = 0
+    for _ in range(600):                                              # hairs, lint: a long one now and then, most of them short and curled
+        if n >= int(w * h / 62000): break
+        x, y, a, c = r.random() * w, r.random() * h, r.random() * 6.283, r.uniform(-0.10, 0.10) * (1.0 if r.random() < 0.7 else 2.4); p = []
+        for _ in range(int(r.choice((8, 10, 13, 16, 22, 34)) * r.uniform(0.8, 1.2))): p.append((x, y)); x += math.cos(a) * 1.7; y += math.sin(a) * 1.7; a += c; c += r.uniform(-0.045, 0.045)
+        if any(not (24 < u < w - 24 and 24 < v < h - 24) or white[int(v * k), int(u * k)] for u, v in p): continue
+        if any(x0 - 2 < u < x0 + pw + 2 and y0 - 2 < v < y0 + ph + 2 for u, v in p for _, x0, y0, pw, ph in parts): continue
+        q = np.array([(u * k * 8, v * k * 8) for u, v in p], np.int32); n += 1; th = 1 if r.random() < 0.55 else 2
+        cv2.polylines(shade, [q + int(5 * k)], False, 110, th + 1, cv2.LINE_AA, 3); cv2.polylines(lay, [q], False, int(105 + 85 * r.random()), th, cv2.LINE_AA, 3)
+    shade = cv2.GaussianBlur(shade, (0, 0), 0.35 * k)
+    im = cv2.subtract(im, cv2.multiply(im, cv2.merge([shade] * 3), scale=0.55 / 255))
+    a = cv2.merge([lay] * 3); im = cv2.add(cv2.subtract(im, cv2.multiply(im, a, scale=0.88 / 255)), cv2.multiply(np.full_like(im, 186), a, scale=0.88 / 255))
+    f = "/tmp/um_print_%s.png" % name_of(png); cv2.imwrite(f, im); return f
+def name_of(png): return os.path.basename(png).split("_")[0]
 
 def tune(im):
     """the two colours laid on the studio photographs of such an instrument: a colder, quieter blue, a wine red"""
@@ -213,7 +231,18 @@ def tune(im):
     d = np.minimum(H, 360 - H); rd = ramp(-d, -34, -20) * ramp(S, 0.35, 0.60); H[:] = (H - 1.5 * rd) % 360; S *= 1 - 0.07 * rd; V *= 1 - 0.10 * rd
     return np.clip(cv2.cvtColor(f, cv2.COLOR_HSV2BGR) * 255 + 0.5, 0, 255).astype(np.uint8)
 
-def page(name):
+def lamp_over(s, win):
+    """a second softbox, straight over the display's upper left: seen from above it is mirrored where it hangs - sharp-ish
+    in the glass, and as a broad sheen in the coat, the caps and the keys around it. It only shows in reflections."""
+    x, y, w, h = win; g = float(os.environ.get("LAMP", "1"))
+    lit = bpy.data.collections.new("lit")                             # (not on the bare aluminium: it would burn out)
+    for o in s.collection.objects:
+        if o.type == "MESH" and not any(m and m.name.startswith("silver") for m in o.data.materials): lit.objects.link(o)
+    for dx, dy, sx, sy, z, power in ((0.215, 0.10, 0.185 * w, 2.5 * h, 620, 0.80), (0.21, -0.15, 0.10 * w, 1.7 * h, 620.5, 0.50), (0.385, 0.10, 0.030 * w, 2.3 * h, 620, 0.80)):
+        l = bpy.data.lights.new("lamp", "AREA"); l.shape = "RECTANGLE"; l.size = sx; l.size_y = sy; l.color = (0.93, 0.96, 1.0); l.energy = g * power * 21.0 * sx * sy; l.spread = math.radians(150)
+        o = bpy.data.objects.new("lamp", l); s.collection.objects.link(o); o.location = (x + dx * w, -(y + dy * h), z); o.rotation_euler = (0, 0, math.radians(-27)); o.visible_diffuse = False; o.visible_camera = False; o.light_linking.receiver_collection = lit
+
+def page(name, glass=False):
     L = json.load(open(os.path.join(HERE, "layout", name + ".json"))); w, h = L["w"], L["h"]; random.seed(20 if name == "panel" else 21)
     s = scene(w, h); M = materials(); cuts = []
     bpy.ops.mesh.primitive_plane_add(size=6000, location=(w / 2, -h / 2, -41)); bpy.context.object.data.materials.append(M["dark"])
@@ -228,7 +257,14 @@ def page(name):
             big = ph > 80; cuts.append(cutter(s, pw, ph, 6 if big else 4, c))
             loaf(s, pw + 4, ph + 4, 5, [(0, -8, 0), (0, -2.2, 0)], [M["bezel"]], (c[0], c[1], 0)); b = 8.5 if big else 2.5
             loaf(s, pw - 2 * b, ph - 2 * b, 3, [(0, -2.3, 0), (0, -2.0, 0), (0.3, -1.9, 0)], [M["glass"]], (c[0], c[1], 0))
-    plate(s, w, h, steel(dusty(os.path.join(HERE, "layout", name + "_print.png"), w, h, 5), w, h), cuts)
+    plate(s, w, h, steel(dusty(os.path.join(HERE, "layout", name + "_print.png"), w, h, 5, L["parts"]), w, h), cuts)
+    win = max((p[1:] for p in L["parts"] if p[0] == "window"), key=lambda q: q[2] * q[3]); lamp_over(s, win)
+    if glass:                                                         # what the display's glass throws back, alone: laid over the lit screen by the plugin
+        ix, iy = (10, 9) if name == "panel" else (9, 8); gw, gh = win[2] - 2 * ix, win[3] - 2 * iy; camera(s, win[0] + ix, win[1] + iy, gw, gh, 2.0)
+        f = "/tmp/um_glass_%s.png" % name; s.render.filepath = f; s.render.image_settings.color_depth = "16"; bpy.ops.render.render(write_still=True)
+        a = cv2.imread(f, cv2.IMREAD_UNCHANGED)[..., :3].astype(np.float32) / 65535; v = a.max(axis=2); v = np.clip(v - np.percentile(v, 3), 0, 1); q = np.dstack([a / np.maximum(a.max(axis=2, keepdims=True), 1e-4) * 255, v * 255])
+        q[..., 3] += np.random.default_rng(3).uniform(-0.5, 0.5, v.shape)      # (no steps in the fade)
+        cv2.imwrite(os.path.join(OUT, "glass_%s.png" % name), np.clip(q + 0.5, 0, 255).astype(np.uint8)); print("glass", name, v.max(), v.mean()); return
     if CROP: x, y, cw, ch = map(float, CROP.split(",")); camera(s, x, y, cw, ch, PPU)
     else: camera(s, 0, 0, w, h, PPU)
     f = "/tmp/um_%s.png" % name; s.render.filepath = f; bpy.ops.render.render(write_still=True)
@@ -260,4 +296,5 @@ def fader_cap(s, M, at):
 if WHAT == "sprites":
     sprite("led0", 30, lambda s, M, a: led(s, M, a)); sprite("led1", 30, lambda s, M, a: led(s, M, a, True))
     for i in range(4): random.seed(70 + i); sprite("cap%d" % i, 96, fader_cap)
+elif WHAT.startswith("glass_"): page(WHAT[6:], True)
 else: page(WHAT)

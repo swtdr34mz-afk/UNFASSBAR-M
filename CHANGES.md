@@ -7,7 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- [minor] A completely new face: the whole synth is now a 3D scene photographed straight from above - folded steel with a real powder coat, turned and blasted aluminium caps in black, silver and wine red, silicone keys, one studio light with true shadows and reflections.
+- [minor] A completely new face: the whole synth is now a 3D scene photographed straight from above - folded steel with a real powder coat, turned and blasted aluminium caps in black, silver and wine red, silicone keys, one studio light with true shadows and reflections, its lamp mirrored in the display's glass and in the coat around it, a little dust and a few hairs where no cloth gets to.
 - Laid out like the hardware: both oscillators on the left, the filter under the display, the envelopes along the bottom.
 - The keys carry their names and light up from inside; two new arrow keys step through the sounds.
 - A table over the envelope knobs shows which time or level each knob reaches.
