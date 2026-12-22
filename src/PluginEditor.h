@@ -233,7 +233,9 @@ public:
     void mouseUp(const juce::MouseEvent &) override;
     void mouseDoubleClick(const juce::MouseEvent &) override;
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &) override;
-    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 2.5f, 16.0f, 5.0f, (float)getHeight() - 32.0f }; }
+    static constexpr int MX = 22, MY = 34;   /* (room round the column for the cap's shadow: it runs out inside; not clickable) */
+    bool hitTest(int x, int y) override { return getLocalBounds().reduced(MX, MY).contains(x, y); }
+    juce::Rectangle<float> track() const { return { (float)getWidth() * 0.5f - 2.5f, 16.0f + MY, 5.0f, (float)getHeight() - 32.0f - 2 * MY }; }
     bool bare = false;                       /* (its cap lost long ago: the bare metal stem) */
 private:
     float startV = 0;

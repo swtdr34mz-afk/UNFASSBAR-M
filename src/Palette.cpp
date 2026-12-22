@@ -231,7 +231,7 @@ void Palette::layout(float width, float height)
                     auto f = std::make_unique<PFader>(shell, [p = c.p] { return p; }, c.l);
                     /* two caps went missing over the years */
                     f->bare = (sc.title == "OSC 2" && c.l == "phase") || (sc.title == "WAVE ENVELOPE" && c.l == "time 7");
-                    f->setBounds((int)std::lround(cx + cw * 0.5f - FW * 0.5f), (int)cy, (int)FW, (int)fh);
+                    f->setBounds((int)std::lround(cx + cw * 0.5f - FW * 0.5f), (int)cy, (int)FW, (int)fh); f->setBounds(f->getBounds().expanded(PFader::MX, PFader::MY));
                     slots.push_back(f->track().translated((float)f->getX(), (float)f->getY()).expanded(0.0f, 6.0f));
                     labels.push_back({ { cx + cw * 0.5f, cy + fh + 28.0f }, c.l });
                     addAndMakeVisible(*f); ctrls.push_back(std::move(f));
@@ -306,6 +306,7 @@ std::vector<Bake> Palette::bakeParts() const
     std::vector<Bake> v;
     for (auto &s : slots) v.push_back({ "slot", s });
     for (auto &s : windows) v.push_back({ "window", s.expanded(3.0f) });
+    for (auto &c : ctrls) if (auto *l = dynamic_cast<PLeds *>(c.get())) v.push_back({ "text", l->getBounds().toFloat() });   /* (written by the plugin: no hair across it) */
     v.push_back({ "window", display.getBounds().toFloat().expanded(9.0f, 8.0f) });
     v.push_back({ "key", juce::Rectangle<float>(Button::KW, Button::KH).withCentre(back.getBounds().toFloat().getCentre()) });
     return v;

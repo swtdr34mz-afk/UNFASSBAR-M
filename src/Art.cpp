@@ -50,7 +50,7 @@ static const std::vector<Image> &partLevels(PartId id)
     if (v.empty()) {
 #define P(n) { BinaryData::n##_png, BinaryData::n##_pngSize }
         static const struct { const char *d; int n; } SRC[NPARTS] = { { BinaryData::panel_jpg, BinaryData::panel_jpgSize }, { BinaryData::faders_jpg, BinaryData::faders_jpgSize },
-                                                                      P(led0), P(led1), P(cap0), P(cap1), P(cap2), P(cap3), P(glass_panel), P(glass_faders) };
+                                                                      P(led0), P(led1), P(cap0), P(cap1), P(cap2), P(cap3) };
 #undef P
         auto im = juce::ImageFileFormat::loadFrom(SRC[id].d, (size_t)SRC[id].n).convertedToFormat(Image::ARGB);
         v.push_back(im);
@@ -100,7 +100,9 @@ void glass(juce::Graphics &g, juce::Rectangle<float> r, bool faders)
     /* the bezel's shadow along the top and the left (the lamp stands there), the picture a touch darker at the far end */
     g.setGradientFill(juce::ColourGradient(Colours::black.withAlpha(0.45f), 0.0f, r.getY(), Colours::transparentBlack, 0.0f, r.getY() + 7.0f, false)); g.fillRect(r);
     g.setGradientFill(juce::ColourGradient(Colours::black.withAlpha(0.35f), r.getX(), 0.0f, Colours::transparentBlack, r.getX() + 7.0f, 0.0f, false)); g.fillRect(r);
-    baked(g, faders ? GLASS_FADERS : GLASS_PANEL, r);
+    /* the room in the glass: a breath of the studio light in the corner it stands at, no more (no shapes across the screen) */
+    juce::ColourGradient lit(Colour(0xffe6ecfa).withAlpha(0.055f), r.getX(), r.getY(), Colour(0x00e6ecfa), r.getX() + r.getHeight() * 1.05f, r.getY(), true);
+    lit.addColour(0.4, Colour(0xffe6ecfa).withAlpha(0.020f)); g.setGradientFill(lit); g.fillRect(r);
     /* dust on it: motes, seen best where the lamp is; two fine hairs */
     Rng rn(faders ? 0x0F1Du : 0x0F0Du);
     const int n = (int)(r.getWidth() * r.getHeight() / 2100.0f);

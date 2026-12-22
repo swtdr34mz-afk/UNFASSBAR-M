@@ -13,13 +13,12 @@ namespace um_art {
 
 void releaseCaches();
 
-enum PartId { PANEL, FADERS, LED0, LED1, CAP0, CAP1, CAP2, CAP3, GLASS_PANEL, GLASS_FADERS, NPARTS };
+enum PartId { PANEL, FADERS, LED0, LED1, CAP0, CAP1, CAP2, CAP3, NPARTS };
 /* c: the part's middle, width: the picture's width in units; at: where in the picture c lies */
 void part(juce::Graphics &g, PartId id, juce::Point<float> c, float width, float at = 0.5f, float alpha = 1.0f, float turn = 0.0f);
 /* a whole page's photograph into r */
 void baked(juce::Graphics &g, PartId id, juce::Rectangle<float> r);
-/* the display behind its glass: what the glass throws back (rendered in the same scene as the panel: the lamp over it, whose
-   sheen runs on in the coat round it), the bezel's shadow, dust and a hair on it */
+/* the display behind its glass: a breath of light in its corner, the bezel's shadow, dust and a hair on it */
 void glass(juce::Graphics &g, juce::Rectangle<float> r, bool faders);
 /* the maker's tag as a worn vinyl sticker, a hair askew, one corner lifting */
 void sticker(juce::Graphics &g, juce::Rectangle<float> st, const juce::Image &tag);
