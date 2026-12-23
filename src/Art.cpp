@@ -4,6 +4,7 @@
 #include "BinaryData.h"
 #include <cmath>
 #include <map>
+#include "../common/SwtdPicture.h"
 
 using juce::Colour;
 using juce::Image;
@@ -52,7 +53,7 @@ static const std::vector<Image> &partLevels(PartId id)
         static const struct { const char *d; int n; } SRC[NPARTS] = { { BinaryData::panel_jpg, BinaryData::panel_jpgSize }, { BinaryData::faders_jpg, BinaryData::faders_jpgSize },
                                                                       P(led0), P(led1), P(cap0), P(cap1), P(cap2), P(cap3) };
 #undef P
-        auto im = juce::ImageFileFormat::loadFrom(SRC[id].d, (size_t)SRC[id].n).convertedToFormat(Image::ARGB);
+        auto im = swtd::soft(juce::ImageFileFormat::loadFrom(SRC[id].d, (size_t)SRC[id].n)).convertedToFormat(Image::ARGB);
         v.push_back(im);
         /* (halved again and again, each pixel the mean of four: small on the screen without flicker) */
         while (im.getWidth() > 40) {
