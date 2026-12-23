@@ -295,8 +295,29 @@ void Button::mouseDown(const juce::MouseEvent &e)
 }
 void Button::mouseUp(const juce::MouseEvent &) { down = false; repaint(); }
 
+/* a part's full name: what its tooltip is headed with and looked up by (tools/manuals: M['unfassbar-m']['tips']) */
+juce::String um_ui::tipName(const juce::Component &c)
+{
+    auto ofParam = [](int i) { return i >= 0 ? juce::String(um_param_info(i)->name) : juce::String(); };
+    if (auto *k = dynamic_cast<const Control *>(&c)) return ofParam(k->index());
+    if (auto *e = dynamic_cast<const Encoder *>(&c)) return e->param ? ofParam(e->param()) : e->getName().toUpperCase();
+    if (dynamic_cast<const Display *>(&c)) return "DISPLAY";
+    if (auto *b = dynamic_cast<const Button *>(&c)) {
+        const auto n = b->name;
+        if (n.startsWith("arp ") || !b->param) {
+            if (n.startsWith("mode ")) return n.substring(5) + " PAGES";
+            if (n.startsWith("lfo led")) return {};                  /* (only blinks) */
+            return n.replace("env led ", "").replace(" / ", " + ").replace("env select", "select").toUpperCase();
+        }
+        return ofParam(b->param());
+    }
+    return {};
+}
+
 /* ---------------------------------------------------------------------------------- display --- */
 static juce::String shortVal(int p, float v) { return p >= 0 ? umValueText(p, v) : juce::String(); }
+/* the arp's own tempo while the host's rules: turning SPEED changes nothing - the display says why */
+static bool speedByHost(UmProcessor &P, int p) { return p == P_AR_BPM && (int)P.value(P_AR_SYNC) == AS_HOST; }
 
 bool Display::refresh()
 {
@@ -518,7 +539,7 @@ void Display::paint(juce::Graphics &g)
             g.setColour(D_DIM); g.setFont(F.text(26.0f));
             g.drawText(um_param_info(S.lastTouched)->name, body.removeFromTop(body.getHeight() * 0.42f), juce::Justification::centredLeft);
             g.setColour(D_INK); g.setFont(F.text(40.0f));
-            g.drawText(umValueText(S.lastTouched, P.value(S.lastTouched)), body, juce::Justification::centredLeft);
+            g.drawText(speedByHost(P, S.lastTouched) ? juce::String("Set by the host") : umValueText(S.lastTouched, P.value(S.lastTouched)), body, juce::Justification::centredLeft);
         } else {
             g.setColour(D_INK); g.setFont(F.text(44.0f));
             g.drawText(pname, body.removeFromTop(body.getHeight() * 0.62f), juce::Justification::centredLeft);
@@ -573,7 +594,7 @@ void Display::paint(juce::Graphics &g)
             g.setColour(hot ? D_RED : D_DIM); g.setFont(F.text(20.0f));
             g.drawText(um_param_info(p)->display, c.removeFromTop(26), juce::Justification::centred);
             g.setColour(D_INK); g.setFont(F.text(30.0f));
-            g.drawFittedText(shortVal(p, P.value(p)), c.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText(speedByHost(P, p) ? juce::String("Host") : shortVal(p, P.value(p)), c.toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
         /* a knob on the panel turned that the page does not show: its value over the picture for a moment */
         bool onPage = false;
@@ -585,7 +606,7 @@ void Display::paint(juce::Graphics &g)
             g.setColour(D_DIM); g.setFont(F.text(24.0f));
             g.drawText(um_param_info(S.lastTouched)->name, box.removeFromTop(48).reduced(14, 0), juce::Justification::centred);
             g.setColour(D_INK); g.setFont(F.text(46.0f));
-            g.drawText(umValueText(S.lastTouched, P.value(S.lastTouched)), box.reduced(14, 0), juce::Justification::centred);
+            g.drawText(speedByHost(P, S.lastTouched) ? juce::String("Set by the host") : umValueText(S.lastTouched, P.value(S.lastTouched)), box.reduced(14, 0), juce::Justification::centred);
         }
     }
     if (S.message.isNotEmpty() && now - S.messageAt < 1900) {
@@ -881,11 +902,10 @@ UmEditor::UmEditor(UmProcessor &p) : AudioProcessorEditor(&p), proc(p), shell(p)
     placeHelp();
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
-        juce::ignoreUnused(c, pt);
+        juce::ignoreUnused(pt);
         swtd::Found f;
-        if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); f.label = k->label;
-            /* (the envelopes' knobs: what they reach now, not only the ADSR's name) */
-            if (shell.envSel != 0 && i >= P_WE_T1 && i <= P_FR_LOOP) f.label = um_param_info(i)->name; }
+        if (auto *k = dynamic_cast<um_ui::Control *>(&c)) { int i = k->index(); if (i >= 0 && i < (int)proc.getParameters().size()) f.param = proc.param(i); }   /* (typing a value goes by it) */
+        f.label = um_ui::tipName(c);
         return f;
     });
     if (welcome::pending("UNFASSBAR M")) {
