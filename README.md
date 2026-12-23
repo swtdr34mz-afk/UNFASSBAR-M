@@ -33,20 +33,20 @@ DIGITAL, STACK, COMB), 61 waves each, plus triangle, square and sawtooth on wave
 Wie an der Hardware:
 
 - **Wavetable-Knopf:** der schwarze Ring wählt die Wavetable, der rote Knopf darin die Startwelle (61–63: Dreieck,
-  Rechteck, Sägezahn). **MODE** (Oszillator 1) schaltet CLASSIC / MODERN, **SYNC** (Oszillator 2) wirkt im MODERN-Modus.
+  Rechteck, Sägezahn). Die Taste **MODERN** (Oszillator 1) schaltet CLASSIC / MODERN, **SYNC** (Oszillator 2) wirkt im MODERN-Modus.
 - **Display:** die acht Mode-Tasten (ARP, LFO, ENV, OSC, WAVE, MIX, VCF, VCA) holen ihre Seiten ins Display, nochmal
   drücken: die nächste Seite; **PAGE** blättert, **EXIT** zurück zum Sound. Die vier Encoder darunter ändern die vier
   angezeigten Werte. Im Display sieht man die Wavetable mit der gerade gespielten Welle, die Hüllkurven, LFOs, die
   Filterkurve, das Arp-Pattern. Klick aufs Display: alle Sounds als Liste.
-- **ENVELOPES:** SELECT (oder ein Klick auf eine LED) wählt, was die zwei Viererreihen steuern: VCF / VCA (ADSR),
-  WAVE 1–4 bzw. 5–8 (Zeiten / Pegel der Wave-Hüllkurve) oder FREE.
+- **ENVELOPES:** SELECT (oder ein Klick auf eine LED) wählt, was die acht Knöpfe steuern: VCF / VCA (ADSR),
+  WAVE 1–4 bzw. 5–8 (Zeiten / Pegel der Wave-Hüllkurve) oder FREE. Die Tabelle über den Knöpfen zeigt, was was ist.
 - **Knöpfe:** ziehen (Shift: fein), Doppelklick: Grundwert, Mausrad. **Rechtsklick** auf Knopf, Encoder oder Taste:
   das Menü der DAW (MIDI Learn, Automation …). MIDI CC 74 verschiebt den Cutoff um die Knopfstellung herum.
 - **Tooltips:** mit der Maus über einem Regler stehen bleiben: sein Name und eine Zeile, was er tut. Das **?** öffnet das Handbuch und schaltet die Tooltips aus und wieder an (für alle swtdr34mz-Plugins).
-- **Section-Zoom:** Klick auf den Namen einer Sektion – sie wird so groß wie das Fenster erlaubt, scharf; X, ESC oder
+- **Section-Zoom** (im **?**-Menü einschalten): Klick auf den Namen einer Sektion – sie wird so groß wie das Fenster erlaubt, scharf; X, ESC oder
   ein Klick daneben: zurück.
 - **FADERS:** tauscht das Panel gegen eine Fader-Seite mit allen Parametern auf einmal (gleich groß), PANEL zurück.
-- **SOUND:** der Encoder blättert die Sounds, STORE speichert eigene (Dokumente/UNFASSBAR M/Sounds), COMPARE
+- **SOUND:** der Encoder und die Pfeiltasten blättern die Sounds, STORE speichert eigene (Dokumente/UNFASSBAR M/Sounds), COMPARE
   vergleicht mit dem gespeicherten Sound, PANIC: alle Noten aus.
 - Die Fenstergröße bleibt erhalten (mit dem Projekt und für das nächste Öffnen).
 
@@ -54,7 +54,7 @@ Wie an der Hardware:
 
 ## Phone remote
 
-**PHONE** (in the header, left of the swtdr34mz plaque): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets both wavetables' start, envelope and modulation amounts, the analog and the digital filter, both envelopes, the mix as faders, the arpeggiator, glide, detune, LFO 1, ALL OFF and the programs (< >).
+**PHONE** (in the header, left of the swtdr34mz sticker): switch it on and scan the QR code with your phone (same Wi-Fi). The phone gets both wavetables' start, envelope and modulation amounts, the analog and the digital filter, both envelopes, the mix as faders, the arpeggiator, glide, detune, LFO 1, ALL OFF and the programs (< >).
 Nothing to install; *New link* makes old codes stop working. Windows may ask once about network access: allow it for
 private networks.
 **EDIT** on the phone makes it your own page: hide controls, add any other control of the plugin, move and rename them, pick knob / fader / list and make your own tabs (saved on this computer; **DEFAULT** brings the original back).

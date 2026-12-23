@@ -12,7 +12,7 @@ static void check(bool ok, const char *what) { std::printf("  [%s] %s\n", ok ? "
 int main()
 {
     juce::ScopedJuceInitialiser_GUI gui;
-    const int W = (int)um_ui::PanelView::W, H = (int)um_ui::PanelView::H;
+    const int W = (int)UmEditor::REF, H = (int)std::lround(UmEditor::REF * um_ui::PanelView::H / um_ui::PanelView::W);
     (void)H;
     juce::MemoryBlock state;
     {
@@ -113,7 +113,7 @@ int main()
         for (size_t i = 0; i < boxes.size(); i++)
             for (size_t j = i + 1; j < boxes.size(); j++) {
                 auto a = boxes[i].second.reduced(1.0f), b = boxes[j].second.reduced(1.0f);
-                if (!a.intersects(b)) continue;
+                if (!a.intersects(b) || (boxes[i].first == "line" && boxes[j].first == "line")) continue;   /* (a + is two lines) */
                 std::printf("      overlap: %s / %s\n", boxes[i].first.toRawUTF8(), boxes[j].first.toRawUTF8());
                 clashes++;
             }
@@ -131,12 +131,38 @@ int main()
         }
         check(clashes == 0, "the layout: nothing on anything else, nothing across a frame");
         /* lines that belong together: the mode keys' row ends flush with the display's window */
-        float keysRight = 0, windowRight = 0;
+        float keysRight = 0, windowRight = 0, keysLeft = 1.0e6f, windowLeft = 0;
         for (auto &bx : boxes) {
-            if (bx.first.startsWith("key mode")) keysRight = juce::jmax(keysRight, bx.second.getRight());
-            if (bx.first == "display window") windowRight = bx.second.getRight();
+            if (bx.first.startsWith("key mode")) { keysRight = juce::jmax(keysRight, bx.second.getRight()); keysLeft = juce::jmin(keysLeft, bx.second.getX()); }
+            if (bx.first == "display window") { windowRight = bx.second.getRight(); windowLeft = bx.second.getX(); }
         }
-        check(std::abs(keysRight - windowRight) <= 1.5f, "the mode keys flush with the display's right edge");
+        check(std::abs(keysRight - windowRight) <= 1.5f && std::abs(keysLeft - windowLeft) <= 1.5f, "the mode keys flush with the display's edges");
+        /* the edges of what a click reaches: 2 inside each edge of a key or a knob's cap it is that part, nothing else */
+        int missed = 0;
+        auto hits = [&](juce::Component *want, juce::Point<float> at) {
+            auto *got = pv.getComponentAt(at.toInt());
+            if (got != want) { std::printf("      a click at %d, %d misses its part\n", (int)at.x, (int)at.y); missed++; }
+        };
+        for (auto *b : pv.buttons) {
+            auto r = b->ledOnly ? juce::Rectangle<float>(16, 16).withCentre(b->centre()) : juce::Rectangle<float>(um_ui::Button::KW, um_ui::Button::KH).withCentre(b->centre()).reduced(2.0f);
+            for (auto q : { r.getTopLeft(), r.getTopRight(), r.getBottomLeft(), r.getBottomRight(), r.getCentre() }) hits(b, q);
+        }
+        for (auto *c : pv.controls)
+            if (auto *k = dynamic_cast<um_ui::Knob *>(c)) {
+                const float d = k->R() - 2.0f;
+                for (auto q : { juce::Point<float>(-d, 0), juce::Point<float>(d, 0), juce::Point<float>(0, d) }) hits(k, k->centre() + q);
+            }
+        check(missed == 0, "the edges of every key and knob reach it");
+    }
+    {
+        /* the photographs are of this layout: change it and they must be taken again (tools/parts/render_panel.py) */
+        UmProcessor proc;
+        UmEditor ed(proc);
+        auto &sh = ed.getShell();
+        const juce::File dir = juce::File(__FILE__).getParentDirectory().getSiblingFile("parts/layout");
+        auto same = [&](const char *f, const juce::String &t) { return dir.getChildFile(f).loadFileAsString().removeCharacters("\r") == t; };
+        check(same("panel.json", um_ui::bakeText((int)um_ui::PanelView::W, (int)um_ui::PanelView::H, sh.panel.bakeParts())), "the panel's photograph shows this layout");
+        check(same("faders.json", um_ui::bakeText((int)um_ui::Palette::W, (int)std::lround(um_ui::Palette::H), sh.palette.bakeParts())), "the fader page's photograph shows this layout");
     }
     std::printf(fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;

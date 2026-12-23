@@ -7,3 +7,4 @@ shots/
 tools/__pycache__/
 tests/demo_dbg
 *.pkg
+tools/parts/layout/*_print.png
