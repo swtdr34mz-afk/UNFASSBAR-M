@@ -7,6 +7,10 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Every knob, key and fader has its own tooltip now, in plain words: the keys (STORE, COMPARE, PLAY, HOLD, SELECT, the display's row ...) had none, and some knobs' lines said next to nothing.
+- ARP Speed: with the clock source on Host the display says so, instead of showing a tempo that is not used.
+- Fix: COMPARE tells the host about each value it changes, and only those.
+- The built-in manual follows the new panel.
 
 ## 1.6
 - A completely new face: the whole synth is now a 3D scene photographed straight from above - folded steel with a real powder coat, turned and blasted aluminium caps in black, silver and wine red, silicone keys, one studio light with true shadows and reflections, a little dust and a few hairs where no cloth gets to.

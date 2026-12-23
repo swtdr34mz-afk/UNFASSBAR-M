@@ -200,13 +200,13 @@ void PanelView::build()
         auto *e = encoder(d.getX() + d.getWidth() * ((float)k + 0.5f) / 4.0f, 528, KN_SILVER, [&S, k](int st, bool fine) { S.encoderStep(k, st, fine); });
         e->param = [&S, k] { return S.encoderParam(k); };
     }
-    encoder(950, 292, KN_BIG, [&S](int d, bool) { S.stepPage(d); });
+    encoder(950, 292, KN_BIG, [&S](int d, bool) { S.stepPage(d); })->setName("page");
     text(950, 292 + 79, "Page", LABEL, C_INK);
     button("exit", 950, 440, "EXIT", [&S] { S.closeSect(); S.lastTouched = -1; }, off);
 
     /* ---------------------------------------------------------------- the sound */
     section({ 1760, T, 300, M - T - G }, "SOUND", false);
-    encoder(1910, 244, KN_BIG, [&S](int d, bool) { S.stepPatch(d); });
+    encoder(1910, 244, KN_BIG, [&S](int d, bool) { S.stepPatch(d); })->setName("sound");
     text(1910, 244 + 79, "Sound", LABEL, C_INK);
     button("previous", 1852, 382, "<", [&S] { S.stepPatch(-1); }, off);
     button("next", 1968, 382, ">", [&S] { S.stepPatch(1); }, off);

@@ -155,6 +155,32 @@ int main()
         check(missed == 0, "the edges of every key and knob reach it");
     }
     {
+        /* tooltips: every part on both pages has a line of its own (not a guess from its last word) */
+        UmProcessor proc;
+        UmEditor ed(proc);
+        auto &sh = ed.getShell();
+        int without = 0, seen = 0;
+        std::function<void(juce::Component &)> walk = [&](juce::Component &c) {
+            using namespace um_ui;
+            if (dynamic_cast<Control *>(&c) || dynamic_cast<Encoder *>(&c) || dynamic_cast<Button *>(&c) || dynamic_cast<Display *>(&c)) {
+                const auto n = tipName(c);
+                auto *b = dynamic_cast<Button *>(&c);
+                if (n.isEmpty()) { if (!(b && b->name.startsWith("lfo led")) && !dynamic_cast<Encoder *>(&c)) { std::printf("      no name: %s\n", b ? b->name.toRawUTF8() : "?"); without++; } }
+                else {
+                    seen++;
+                    const auto t = ed.tipLine(n);
+                    if (std::getenv("TIPS")) std::printf("      %s: %s\n", n.toRawUTF8(), t.toRawUTF8());
+                    if (t.length() < 5) { std::printf("      no line: %s\n", n.toRawUTF8()); without++; }
+                }
+            }
+            for (auto *k : c.getChildren()) walk(*k);
+        };
+        walk(sh.panel); walk(sh.palette);
+        for (int k = 1; k < 4; k++) { sh.envSel = k; walk(sh.panel); }
+        for (int k = 1; k < um_ui::NSECT; k++) { sh.openSect((um_ui::Sect)k); for (int q = 0; q < 12; q++) { walk(sh.panel); sh.stepPage(1); } }
+        check(without == 0 && seen > 200, "every part has its tooltip");
+    }
+    {
         /* the photographs are of this layout: change it and they must be taken again (tools/parts/render_panel.py) */
         UmProcessor proc;
         UmEditor ed(proc);

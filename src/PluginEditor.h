@@ -145,6 +145,9 @@ public:
     static constexpr float KW = 76.0f, KH = 34.0f, KM = 24.0f, FRAME = 1.8f;   /* (FRAME: the gap round the cap) */
 };
 
+/* the name a part's tooltip goes by */
+juce::String tipName(const juce::Component &);
+
 /* the display: a graphic screen - the page (its title, a picture of what it edits, its four values over the four
    encoders), or the sound (its name, both oscillators' wavetables with the wave each plays now) */
 class Display : public juce::Component, public juce::SettableTooltipClient
@@ -343,6 +346,7 @@ private:
 class UmEditor : public juce::AudioProcessorEditor
 {
 public:
+    juce::String tipLine(const juce::String &name) const { return tips.describe(name); }   /* (for the test) */
     explicit UmEditor(UmProcessor &);
     ~UmEditor() override;
     void placeHelp();

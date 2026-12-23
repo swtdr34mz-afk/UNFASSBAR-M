@@ -302,13 +302,14 @@ bool UmProcessor::edited() const
 
 void UmProcessor::toggleCompare()
 {
+    auto put = [this](int i, float v) { if (std::abs(value(i) - v) > 0.25f) setValueGesture(i, v); };   /* (only what differs, each told to the host as one move) */
     if (!comparing) {
         edits.resize((size_t)UM_NPARAM);
         for (int i = 0; i < UM_NPARAM; i++) edits[(size_t)i] = value(i);
-        for (int i = 0; i < P_INSTRUMENT; i++) setValue(i, stored[(size_t)i]);
+        for (int i = 0; i < P_INSTRUMENT; i++) put(i, stored[(size_t)i]);
         comparing = true;
     } else {
-        for (int i = 0; i < P_INSTRUMENT; i++) setValue(i, edits[(size_t)i]);
+        for (int i = 0; i < P_INSTRUMENT; i++) put(i, edits[(size_t)i]);
         comparing = false;
     }
 }
