@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.7
 - Every knob, key and fader has its own tooltip now, in plain words: the keys (STORE, COMPARE, PLAY, HOLD, SELECT, the display's row ...) had none, and some knobs' lines said next to nothing.
 - ARP Speed: with the clock source on Host the display says so, instead of showing a tempo that is not used.
 - Fix: COMPARE tells the host about each value it changes, and only those.
