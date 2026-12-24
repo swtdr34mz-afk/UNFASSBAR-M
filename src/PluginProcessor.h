@@ -7,6 +7,7 @@
 #pragma once
 #include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "../common/SwtdSlide.h"
 #include <atomic>
 #include "um.h"
 #include "SwtdMidiLearn.h"
@@ -78,6 +79,7 @@ public:
 
     std::atomic<int> panicRequest{0};
     std::atomic<bool> mpeOn{false};            /* MPE: each note its own bend, pressure and slide (saved with the project) */
+    swtd::MpeSlide mpeSlide;                     /* MPE slide: UP ONLY / AROUND KNOB / OFF, its depth (saved with the project) */
     int mpeHeld[17] = {}, mpeRpn[17][2] = {};   /* (MPE detection) */
     std::atomic<float> uiScale{0.5f};          /* the window's size, saved with the project and for the next one */
     std::atomic<int> uiPalette{0};             /* the fader page instead of the panel */

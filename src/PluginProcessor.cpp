@@ -196,7 +196,7 @@ void UmProcessor::handleMidi(const juce::MidiMessage &m)
         if (cc == 1) um_modwheel(engine, (float)v / 127.0f);
         else if (cc == 2) um_breath(engine, (float)v / 127.0f);
         else if (cc == 64) um_sustain(engine, v >= 64);
-        else if (cc == 74 && mpeOn.load() && ch >= 2) um_slide(engine, ch, (float)v / 127.0f);   /* (MPE slide: that note's) */
+        else if (cc == 74 && mpeOn.load() && ch >= 2) um_slide(engine, ch, mpeSlide.map((float)v / 127.0f));   /* (MPE slide: that note's) */
         else if (cc == 74) um_brightness(engine, (float)v / 127.0f);   /* (around the cutoff knob: never holds it) */
         else if (cc == 121) { um_bend(engine, 0); um_modwheel(engine, 0); um_pressure(engine, 0); um_brightness(engine, 0.5f); }
         else if (cc == 120 || cc == 123) um_all_off(engine);
@@ -418,6 +418,7 @@ int UmProcessor::savePreset(const juce::String &name)
 void UmProcessor::getStateInformation(juce::MemoryBlock &dest)
 {
     auto state = apvts.copyState();
+    mpeSlide.save(state);
     midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     xml->setAttribute("program", program);
@@ -455,6 +456,7 @@ void UmProcessor::setStateInformation(const void *data, int size)
                      [&](int p, float v) { if (auto *e = param(p)) e->setAttribute("value", (double)v); });
     }
     auto mlState = juce::ValueTree::fromXml(*xml);
+    mpeSlide.load(mlState);
     midiLearn.load(mlState, *this);
     apvts.replaceState(mlState);
     comparing = false;
