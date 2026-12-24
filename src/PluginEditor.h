@@ -365,5 +365,6 @@ private:
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "unfassbar-m" };
     std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(UmEditor)
 };

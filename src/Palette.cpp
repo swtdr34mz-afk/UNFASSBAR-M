@@ -9,6 +9,7 @@
 #include "SwtdGesture.h"
 #include "Art.h"
 #include <cmath>
+#include "../common/SwtdPicture.h"
 
 using namespace um_ui;
 using juce::Colour;
@@ -316,7 +317,7 @@ void Palette::paint(juce::Graphics &g)
 {
     const float sc = juce::jlimit(0.2f, 2.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     if (!bg.isValid() || std::abs(bgScale - sc) > 0.004f) {
-        bg = juce::Image(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), true);
+        bg = swtd::picture(juce::Image::RGB, (int)std::lround(w * sc), (int)std::lround(h * sc), true);
         juce::Graphics b(bg);
         b.addTransform(juce::AffineTransform::scale(sc));
         um_art::baked(b, um_art::FADERS, { 0, 0, w, h });

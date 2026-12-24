@@ -10,6 +10,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdlib>
+#include "../common/SwtdPicture.h"
 
 using namespace um_ui;
 using juce::Colour;
@@ -31,7 +32,7 @@ PanelView::PanelView(Shell &s) : display(s), shell(s)
     phone = shell.proc.remote.makeButton(juce::Colour(0xffe2e8f2), juce::Colour(0xff17233a));
     phone->setBounds(1540, 50, 142, 34);
     addAndMakeVisible(*phone);
-    tag = juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+    tag = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
 }
 PanelView::~PanelView() = default;
 
@@ -330,7 +331,7 @@ std::vector<Bake> PanelView::bakeParts() const
 void PanelView::composeFace(float s)
 {
     faceScale = s;
-    face = juce::Image(juce::Image::RGB, (int)std::lround(W * s), (int)std::lround(H * s), true);
+    face = swtd::picture(juce::Image::RGB, (int)std::lround(W * s), (int)std::lround(H * s), true);
     juce::Graphics fg(face);
     fg.addTransform(juce::AffineTransform::scale(s));
     paintFace(fg);

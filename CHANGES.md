@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+- While you drag the window's corner the panel is only stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
 
 ## 1.7
 - Every knob, key and fader has its own tooltip now, in plain words: the keys (STORE, COMPARE, PLAY, HOLD, SELECT, the display's row ...) had none, and some knobs' lines said next to nothing.
