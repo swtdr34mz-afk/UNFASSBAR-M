@@ -289,6 +289,18 @@ int main(void)
         for (int k = 0; k < 16; k++) um_note_on(u, 40 + k * 2, 0.8f);
         run(u, l, r, SR / 2);
         CHECK(um_active(u) == 16, "16 voices: %d sounding", um_active(u));
+        /* VOICE LIMIT: turned down while they sound, the rest let go; then never more than that */
+        um_param(u, P_VLIMIT, 4);
+        for (int k = 0; k < 12; k++) run(u, l, r, SR);
+        CHECK(um_active(u) <= 4, "limit 4, 16 keys held: %d sounding", um_active(u));
+        for (int lim = 1; lim <= 6; lim++) {
+            um_all_off(u); for (int k = 0; k < 12; k++) run(u, l, r, SR);
+            um_param(u, P_VLIMIT, (float)lim);
+            for (int k = 0; k < 10; k++) { um_note_on(u, 40 + k * 3, 0.8f); run(u, l, r, 512); if (k & 1) um_note_off(u, 40 + k * 3); }
+            CHECK(um_active(u) == lim, "limit %d: %d sounding", lim, um_active(u));
+            CHECK(!stats(l, r, 512).nan && stats(l, r, 512).rms > 0.0005f, "limit %d: no sound", lim);
+        }
+        um_param(u, P_VLIMIT, UM_MAXVOICES);
         um_param(u, P_VOICES, V_8);
         um_all_off(u);
         for (int k = 0; k < 12; k++) um_note_on(u, 40 + k * 2, 0.8f);

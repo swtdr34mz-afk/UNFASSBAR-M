@@ -165,6 +165,7 @@ static void build(void)
     CHO(P_VOICES, "voices", "VOICES", "Voices", VOICES, 2, V_8);
     CHO(P_QUALITY, "quality", "QUALITY", "Quality", QUAL, NQ, Q_HIGH);
     INT(P_VOLUME, "volume", "MASTER VOLUME", "Volume", 0, 127, 100);
+    INT(P_VLIMIT, "voice_limit", "VOICE LIMIT", "Limit", 1, UM_MAXVOICES, UM_MAXVOICES);
     built = 1;
 }
 
@@ -200,6 +201,7 @@ void um_value_text(int p, float v, char *out, int len)
     if (k < d->min) k = d->min;
     if (k > d->max) k = d->max;
     if (d->kind == PK_CHOICE) { snprintf(out, (size_t)len, "%s", d->choice[k]); return; }
+    if (p == P_VLIMIT && k == UM_MAXVOICES) { snprintf(out, (size_t)len, "Off"); return; }
     for (int o = 0; o < 2; o++) {
         int B = P_OSC(o, 0);
         if (p == B + OP_WAVE) {

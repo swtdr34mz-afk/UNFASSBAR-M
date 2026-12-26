@@ -62,6 +62,7 @@ enum {
     P_VCM,                                                      /* VCM: each voice card its own small character (0: off) */
     P_INSTRUMENT,                                               /* (from here: the instrument's, not the sound's) */
     P_VOICES = P_INSTRUMENT, P_QUALITY, P_VOLUME,
+    P_VLIMIT,                                                   /* never more voices than this at once (16: no limit) */
     UM_NPARAM
 };
 #define P_OSC(o, f) ((o) ? P_OSC2 + (f) : P_OSC1 + (f))

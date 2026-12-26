@@ -7,6 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- [minor] LFOs: a new ASSIGN key on each. It opens a page in the display with everything that LFO can move - pitch, wave, cutoff, pan - one knob each. Turn it and you hear it at once.
+- New VOICE LIMIT (VCA key, page Voices / CPU, or on the FADERS page): never more voices than you allow, down to one. 4 instead of 16 takes less than a third of the CPU.
+- The Voices / CPU page shows how many voices play right now.
 
 ## 2.0
 - MPE: the slide (CC 74) no longer shuts the filter on controllers that start it at 0 (like the Osmose). New MPE SLIDE menu: UP ONLY (new default), AROUND KNOB (the old way, kept by older projects) or OFF, plus its depth. <!-- no-announce -->

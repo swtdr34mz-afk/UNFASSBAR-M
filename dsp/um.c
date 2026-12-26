@@ -203,7 +203,12 @@ void um_set_rate(um_t *u, float sr)
 }
 
 /* ---------------------------------------------------------------------- voices --- */
-static int nvoices(const um_t *u) { return (int)u->p[P_VOICES] == V_16 ? 16 : 8; }
+static int nvoices(const um_t *u)
+{
+    int n = (int)u->p[P_VOICES] == V_16 ? 16 : 8, lim = (int)(u->p[P_VLIMIT] + 0.5f);
+    if (lim < 1) lim = 1;
+    return n < lim ? n : lim;
+}
 
 static void pts_start(pts_t *e) { e->seg = 0; e->done = 0; e->rel = 0; e->from = 0; e->lvl = 0; e->pos = 0; }
 
@@ -753,6 +758,7 @@ void um_render(um_t *u, float *L, float *R, int n)
                 u->ps[p] += (u->ps1[p] - u->ps[p]) * sm;
             }
             lfo_tick(u, dtb);
+            for (int k = nvoices(u); k < UM_MAXVOICES; k++) if (u->v[k].on && u->v[k].gate) voice_release(&u->v[k]);   /* (fewer voices now: the rest let go) */
             for (int k = 0; k < UM_MAXVOICES; k++) if (u->v[k].on) voice_control(u, &u->v[k], dtb);
         }
         /* the clock (the arp, the synced LFOs): the host's while it plays and the arp follows it, else its own */

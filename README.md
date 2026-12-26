@@ -5,7 +5,8 @@ brought back: two wavetable oscillators that run the old way (**CLASSIC**: 8-bit
 stepped wave by wave, the **ASIC bug**) or the new one (**MODERN**: band-limited, smoothly interpolated, hard sync
 and ring modulation), an analogue-style 24 dB ladder low-pass with saturation, four envelopes (VCF and VCA ADSR, the
 8-point loopable WAVE envelope, the 4-point loopable FREE envelope), two LFOs, glide, poly / mono / unison and an
-arpeggiator with 16 patterns and a chord mode. 8 or 16 voices.
+arpeggiator with 16 patterns and a chord mode. 8 or 16 voices, with a limit for less CPU. ASSIGN on each LFO shows and
+sets what it moves.
 VST3 for Windows, VST3 / AU for the Mac, VST3 / LV2 / Standalone for Linux.
 
 ![UNFASSBAR M](docs/panel.jpg)
