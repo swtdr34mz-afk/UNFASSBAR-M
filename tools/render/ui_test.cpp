@@ -155,6 +155,30 @@ int main()
         check(missed == 0, "the edges of every key and knob reach it");
     }
     {
+        /* ASSIGN: from a fresh start, one key and one turn and the LFO moves it - no wheel needed */
+        UmProcessor proc;
+        UmEditor ed(proc);
+        auto &sh = ed.getShell();
+        auto key = [&](const char *n) { for (auto *b : sh.panel.buttons) if (b->name == n) return b; return (um_ui::Button *)nullptr; };
+        for (int l = 0; l < 2; l++) {
+            auto *b = key(l ? "lfo assign 2" : "lfo assign 1");
+            check(b != nullptr, "an ASSIGN key per LFO");
+            if (!b) break;
+            b->onPress();
+            check(sh.assignShown() == l && b->lit() > 0.5f, "ASSIGN opens its page and lights up");
+            const int src[4] = { P_OSC1 + OP_PM_SRC, P_OSC1 + OP_WM_SRC, P_F_MSRC, P_PAN_MSRC }, amt[4] = { P_OSC1 + OP_PM_AMT, P_OSC1 + OP_WM_AMT, P_F_MAMT, P_PAN_MAMT };
+            for (int k = 0; k < 4; k++) {
+                const int before = sh.assigned(sh.encoderParam(k)).amount;
+                sh.encoderStep(k, 5, false);
+                check((int)proc.value(src[k]) == MS_LFO1 + l && (int)proc.value(amt[k]) == before + 5, "a turn assigns this LFO");
+            }
+            check((int)proc.value(P_OSC2 + OP_PM_SRC) == MS_LFO1 + l && (int)proc.value(P_OSC2 + OP_WM_SRC) == MS_LFO1 + l, "both oscillators");
+            check((int)proc.value(P_OSC1 + OP_PM_CTRL) == MC_MAX, "heard without the wheel");
+            b->onPress();
+            check(sh.assignShown() < 0, "ASSIGN again: back");
+        }
+    }
+    {
         /* tooltips: every part on both pages has a line of its own (not a guess from its last word) */
         UmProcessor proc;
         UmEditor ed(proc);

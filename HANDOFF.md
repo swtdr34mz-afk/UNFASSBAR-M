@@ -13,3 +13,5 @@
 - Tests: `tools/render/ui_test.cpp` (overlaps, frames, clicks at the parts' edges, photograph = layout), StandardTest in the CI.
 - Tooltips: every part's line is in the manual tools (homepage repo, `tools/manuals/content.py`, `M['unfassbar-m']['tips']`), keyed by `um_ui::tipName()`;
   `tips.py` writes `src/TipsText.h`, `mantext.py` `src/ManualText.h`. `ui_test` fails when a part has no line (`TIPS=1` lists them).
+- LFO ASSIGN (key per LFO): `Shell::assigned()` / `assignStep()` write the ordinary mod sources and amounts (no engine change); pages use stand-in ids (`assignId`).
+- VOICE LIMIT: `P_VLIMIT`, the instrument's (kept with the project, not with a sound). New parameters only at the end of the list.

@@ -245,6 +245,8 @@ void PanelView::build()
         const float x0 = LEFT + 255.0f * (float)l;
         section({ x0, B, 245, H - 40 - B }, "LFO " + juce::String(l + 1));
         knob([l] { return P_LFO(l, 1); }, "Shape", x0 + 174, B + 104, KN_SMALL);
+        /* ASSIGN: what this LFO moves, in the display (pressed again: back) */
+        button("lfo assign " + juce::String(l + 1), x0 + 84, B + 104, "ASSIGN", [&S, l] { S.openAssign(l); }, [&S, l] { return S.assignShown() == l ? 1.0f : 0.0f; });
         knob([l] { return P_LFO(l, 0); }, "Rate", x0 + 84, B + 252, KN_BIG);
         led("lfo led " + juce::String(l + 1), x0 + 174, B + 252, {}, [&P, l] { return juce::jlimit(0.0f, 1.0f, std::round((0.5f + 0.5f * P.lfoShown[l].load()) * 12.0f) / 12.0f); });
     }

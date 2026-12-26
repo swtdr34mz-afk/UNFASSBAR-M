@@ -43,8 +43,12 @@ class Shell;
 
 /* the display's sections (the mode keys), the graphics a page shows */
 enum Sect { S_NONE, S_ARP, S_LFO, S_ENV, S_OSC, S_WAVE, S_MIX, S_VCF, S_VCA, NSECT };
-enum Graph { G_NONE, G_WAVE1, G_WAVE2, G_ENV_VCF, G_ENV_VCA, G_ENV_WAVE, G_ENV_FREE, G_LFO1, G_LFO2, G_VCF, G_ARP, G_MIX };
+enum Graph { G_NONE, G_WAVE1, G_WAVE2, G_ENV_VCF, G_ENV_VCA, G_ENV_WAVE, G_ENV_FREE, G_LFO1, G_LFO2, G_VCF, G_ARP, G_VOICES, G_MIX };
 struct Page { juce::String title; int p[4]; Graph graph; };
+/* the LFOs' ASSIGN pages: four places an LFO can move, each a stand-in for a source, a control and an amount */
+enum { AS_PITCH, AS_WAVE, AS_CUTOFF, AS_PAN, NASSIGN };
+static constexpr int assignId(int lfo, int dest) { return -100 - lfo * NASSIGN - dest; }
+static constexpr bool isAssign(int p) { return p <= -100 && p > -100 - 2 * NASSIGN; }
 
 /* a control: the parameter it moves is asked for when it is used (SELECT chooses it for the envelopes' knobs) */
 class Control : public juce::Component
@@ -318,6 +322,11 @@ public:
     void stepPage(int d);
     void encoderStep(int which, int d, bool fine);
     int encoderParam(int which) const;
+    void openAssign(int lfo);
+    int assignShown() const;                 /* the LFO whose ASSIGN page the display shows, -1: none */
+    struct Assigned { int amount = 0; juce::String text, note; };
+    Assigned assigned(int id) const;         /* how far this LFO moves that place; text: what the display says */
+    void assignStep(int id, int d);
     int lastTouched = -1;
     juce::uint32 touchedAt = 0;
     juce::String message, message2;

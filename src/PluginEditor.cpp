@@ -300,11 +300,16 @@ juce::String um_ui::tipName(const juce::Component &c)
 {
     auto ofParam = [](int i) { return i >= 0 ? juce::String(um_param_info(i)->name) : juce::String(); };
     if (auto *k = dynamic_cast<const Control *>(&c)) return ofParam(k->index());
+    if (auto *e = dynamic_cast<const Encoder *>(&c); e && e->param && isAssign(e->param())) {
+        static const char *const N[NASSIGN] = { "PITCH", "WAVE", "CUTOFF", "PAN" };
+        return "LFO TO " + juce::String(N[(-100 - e->param()) % NASSIGN]);
+    }
     if (auto *e = dynamic_cast<const Encoder *>(&c)) return e->param ? ofParam(e->param()) : e->getName().toUpperCase();
     if (dynamic_cast<const Display *>(&c)) return "DISPLAY";
     if (auto *b = dynamic_cast<const Button *>(&c)) {
         const auto n = b->name;
         if (n.startsWith("arp ") || !b->param) {
+            if (n.startsWith("lfo assign")) return "LFO " + n.getLastCharacters(1) + " ASSIGN";
             if (n.startsWith("mode ")) return n.substring(5) + " PAGES";
             if (n.startsWith("lfo led")) return {};                  /* (only blinks) */
             return n.replace("env led ", "").replace(" / ", " + ").replace("env select", "select").toUpperCase();
@@ -328,7 +333,7 @@ bool Display::refresh()
     s << (int)S.sect << ":" << S.page << ":" << P.currentPatch() << ":" << (P.edited() ? 1 : 0) << (P.comparing ? 1 : 0);
     if (S.message.isNotEmpty() && now - S.messageAt < 1900) s << "|m" << S.message << S.message2;
     if (S.lastTouched >= 0 && now - S.touchedAt < 1600) s << "|t" << S.lastTouched << "=" << P.value(S.lastTouched);
-    if (auto *pg = S.currentPage()) for (int k = 0; k < 4; k++) if (pg->p[k] >= 0) s << "," << P.value(pg->p[k]);
+    if (auto *pg = S.currentPage()) for (int k = 0; k < 4; k++) { if (pg->p[k] >= 0) s << "," << P.value(pg->p[k]); else if (isAssign(pg->p[k])) { auto a = S.assigned(pg->p[k]); s << "," << a.text << a.note; } }
     for (int k = 0; k < 2; k++) s << ";" << P.value(P_OSC(k, OP_WT)) << "/" << P.value(P_OSC(k, OP_WAVE)) << "/" << (int)std::lround(P.waveShown[k].load() * 4.0f);
     s << ";" << P.value(P_OSCMODE) << ";" << P.value(P_CUTOFF) << ";" << P.voices.load() << ";" << P.arpStep.load();
     if (S.sect == S_LFO || S.sect == S_ENV || S.sect == S_VCF || S.sect == S_ARP)
@@ -566,6 +571,16 @@ void Display::paint(juce::Graphics &g)
         case G_ENV_VCF: case G_ENV_VCA: case G_ENV_WAVE: case G_ENV_FREE: envelope(g, body.reduced(10, 8), pg->graph); break;
         case G_LFO1: case G_LFO2: lfo(g, body.reduced(20, 10), pg->graph == G_LFO2 ? 1 : 0); break;
         case G_VCF: filter(g, body.reduced(10, 6)); break;
+        case G_VOICES: {   /* the voices there are, those playing now lit */
+            const int n = juce::jmin((int)P.value(P_VOICES) == V_16 ? 16 : 8, (int)std::lround(P.value(P_VLIMIT))), on = P.voices.load();
+            const float cw = body.getWidth() / 16.0f;
+            for (int k = 0; k < 16; k++) {
+                auto c = juce::Rectangle<float>(body.getX() + cw * (float)k, body.getCentreY() - 24.0f, cw, 48.0f).reduced(5.0f, 0.0f);
+                g.setColour(k < on ? D_RED : k < n ? D_INK.withAlpha(0.75f) : D_FAINT);
+                if (k < n || k < on) g.fillRoundedRectangle(c, 3.0f); else g.drawRoundedRectangle(c, 3.0f, 1.2f);
+            }
+            break;
+        }
         case G_ARP: arp(g, body.reduced(10, 10)); break;
         case G_MIX: {
             const int mp[4] = { P_MIX_O1, P_MIX_O2, P_MIX_NOISE, P_MIX_RING };
@@ -589,6 +604,15 @@ void Display::paint(juce::Graphics &g)
             auto c = juce::Rectangle<float>(W * (float)k / 4.0f, H - 78.0f, W / 4.0f, 74.0f).reduced(10, 2);
             int p = pv[k];
             if (k) { g.setColour(D_FAINT); g.fillRect(c.getX() - 10.0f, c.getY() + 8.0f, 1.2f, c.getHeight() - 16.0f); }
+            if (isAssign(p)) {
+                static const char *const N[NASSIGN] = { "Pitch", "Wave", "Cutoff", "Pan" };
+                const auto a = S.assigned(p);
+                g.setColour(D_DIM); g.setFont(F.text(20.0f));
+                g.drawFittedText(juce::String(N[k]) + (a.note.isEmpty() ? juce::String() : " (" + a.note + ")"), c.removeFromTop(26).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                g.setColour(a.amount ? D_INK : D_DIM); g.setFont(F.text(30.0f));
+                g.drawText(a.text, c, juce::Justification::centred);
+                continue;
+            }
             if (p < 0) continue;
             bool hot = p == S.lastTouched && now - S.touchedAt < 1600;
             g.setColour(hot ? D_RED : D_DIM); g.setFont(F.text(20.0f));
@@ -801,6 +825,7 @@ std::vector<Page> Shell::pages(Sect s) const
     case S_LFO:
         for (int l = 0; l < 2; l++) {
             add("LFO" + juce::String(l + 1), P_LFO(l, 0), P_LFO(l, 1), P_LFO(l, 2), P_LFO(l, 3), l ? G_LFO2 : G_LFO1);
+            add("LFO" + juce::String(l + 1) + " > Assign", assignId(l, AS_PITCH), assignId(l, AS_WAVE), assignId(l, AS_CUTOFF), assignId(l, AS_PAN), l ? G_LFO2 : G_LFO1);
             add("LFO" + juce::String(l + 1) + " > Shape", P_LFO(l, 4), P_LFO(l, 5), P_LFO(l, 6), -1, l ? G_LFO2 : G_LFO1);
         }
         break;
@@ -827,7 +852,8 @@ std::vector<Page> Shell::pages(Sect s) const
     case S_VCA:
         add("VCA > Main", P_A_ENVAMT, P_A_VELO, P_PAN, -1, G_ENV_VCA);
         add("VCA > Pan Mod", P_PAN_MSRC, P_PAN_MAMT, -1, -1, G_ENV_VCA);
-        add("VCA > Global", P_VOICES, P_QUALITY, P_VOLUME, P_VCM, G_NONE);
+        add("VCA > Voices / CPU", P_VOICES, P_VLIMIT, P_QUALITY, -1, G_VOICES);
+        add("VCA > Global", P_VOLUME, P_VCM, -1, -1, G_NONE);
         break;
     case S_ARP:
         add("ARP > Main", P_AR_MODE, P_AR_SYNC, P_AR_BPM, P_AR_CLOCK, G_ARP);
@@ -880,12 +906,74 @@ int Shell::encoderParam(int which) const
 void Shell::encoderStep(int which, int d, bool fine)
 {
     int p = encoderParam(which);
+    if (isAssign(p)) { assignStep(p, d); return; }
     if (p < 0) return;
     float v = proc.value(p);
     int span = (int)(um_param_max(p) - um_param_min(p));
     float stepv = (um_param_info(p)->kind == PK_CHOICE || fine || span <= 24) ? 1.0f : (isTime(p) || span > 127 ? 2.0f : 1.0f);
     proc.setValueGesture(p, v + (float)d * stepv);
     touched(p);
+}
+
+/* ---- ASSIGN: the engine's places choose their source each (as the hardware does); these pages turn that round */
+struct AssignSlot { int src, ctl, amt; };        /* (ctl: -1, the pan has none) */
+static int assignSlots(int dest, AssignSlot *s)
+{
+    switch (dest) {
+    case AS_PITCH: for (int o = 0; o < 2; o++) s[o] = { P_OSC(o, OP_PM_SRC), P_OSC(o, OP_PM_CTRL), P_OSC(o, OP_PM_AMT) }; return 2;
+    case AS_WAVE:  for (int o = 0; o < 2; o++) s[o] = { P_OSC(o, OP_WM_SRC), P_OSC(o, OP_WM_CTRL), P_OSC(o, OP_WM_AMT) }; return 2;
+    case AS_CUTOFF: s[0] = { P_F_MSRC, P_F_MCTRL, P_F_MAMT }; return 1;
+    default: s[0] = { P_PAN_MSRC, -1, P_PAN_MAMT }; return 1;
+    }
+}
+Shell::Assigned Shell::assigned(int id) const
+{
+    const int k = -100 - id, me = MS_LFO1 + k / NASSIGN;
+    AssignSlot s[2];
+    const int n = assignSlots(k % NASSIGN, s);
+    Assigned a;
+    a.text = "Off";
+    for (int i = 0; i < n; i++) {
+        const int amt = (int)std::lround(proc.value(s[i].amt));
+        if ((int)proc.value(s[i].src) != me || amt == 0) continue;
+        a.amount = amt; a.text = (amt > 0 ? "+" : "") + juce::String(amt);
+        if (s[i].ctl >= 0 && (int)proc.value(s[i].ctl) != MC_MAX) a.note = umValueText(s[i].ctl, proc.value(s[i].ctl));
+        return a;
+    }
+    for (int i = 0; i < n; i++)                  /* (something else moves it: said, so that it is not taken over unseen) */
+        if ((int)proc.value(s[i].src) != MS_OFF && std::lround(proc.value(s[i].amt)) != 0) a.note = umValueText(s[i].src, proc.value(s[i].src));
+    return a;
+}
+void Shell::assignStep(int id, int d)
+{
+    const int k = -100 - id, me = MS_LFO1 + k / NASSIGN;
+    AssignSlot s[2];
+    const int n = assignSlots(k % NASSIGN, s);
+    const float v = (float)juce::jlimit(-64, 63, assigned(id).amount + d);
+    auto put = [this](int p, float x) { if (p >= 0 && std::abs(proc.value(p) - x) > 0.25f) proc.setValueGesture(p, x); };
+    auto taken = [&](int i) { const int q = (int)proc.value(s[i].src); return q != me && q != MS_OFF && std::lround(proc.value(s[i].amt)) != 0; };
+    bool all = true;
+    for (int i = 0; i < n; i++) if (!taken(i)) all = false;
+    for (int i = 0; i < n; i++) {
+        if (taken(i) && !all) continue;          /* (one oscillator's place is something else's: only the free one) */
+        put(s[i].amt, v);                        /* (the amount first: nothing jumps when the source changes) */
+        put(s[i].ctl, (float)MC_MAX);            /* (heard at once, not only with the wheel up) */
+        put(s[i].src, (float)me);
+    }
+    lastTouched = -1; message.clear();
+}
+int Shell::assignShown() const
+{
+    const Page *pg = currentPage();
+    return pg && isAssign(pg->p[0]) ? (-100 - pg->p[0]) / NASSIGN : -1;
+}
+void Shell::openAssign(int lfo)
+{
+    if (assignShown() == lfo) { closeSect(); return; }
+    message.clear(); lastTouched = -1;
+    sect = S_LFO;
+    const auto v = pages(S_LFO);
+    for (int i = 0; i < (int)v.size(); i++) if (v[(size_t)i].p[0] == assignId(lfo, 0)) page = i;
 }
 
 void Shell::timerCallback() { if (int p = watch.poll(proc); p >= 0 && p < UM_NPARAM) touched(p); if (palette.isVisible()) palette.tick(); else panel.tick(); }

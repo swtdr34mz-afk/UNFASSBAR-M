@@ -44,6 +44,11 @@ int main(int argc, char **argv)
         const char *keys[] = { "", "arp", "lfo", "env", "osc", "wave", "mix", "vcf", "vca" };
         bool page = false;
         for (int k = 1; k < um_ui::NSECT; k++) if (extra == keys[k]) { shell.openSect((um_ui::Sect)k); page = true; }
+        if (extra.startsWith("assign")) {   /* (LFO 1's ASSIGN page, "assignset" with something on it) */
+            shell.openAssign(0); page = true;
+            if (extra == "assignset") { shell.encoderStep(0, 4, false); shell.encoderStep(2, 22, false); }
+        }
+        if (extra == "voices") { shell.openSect(um_ui::S_VCA); shell.stepPage(2); page = true; }
         if (extra.isNotEmpty() && !page) {
             auto secs = shell.panel.zoomSections();
             auto area = shell.panel.sectionArea(extra);
