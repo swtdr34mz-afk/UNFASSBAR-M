@@ -8,6 +8,11 @@
 #include "SwtdWelcome.h"
 #include <cmath>
 #include "SwtdFolder.h"
+#include "../common/SwtdReachXml.h"
+#include "../dsp/EnvReach.h"
+
+/* the ENV AMOUNT knobs: a project or a preset from before their longer reach is converted when it is read */
+static bool isEnvAmount(const juce::String &id) { return id == "vcf_envamt"; }
 
 /* ------------------------------------------------------------------------------- parameters --- */
 juce::String umValueText(int i, float v)
@@ -359,6 +364,7 @@ void UmProcessor::keepLegacyBank()
         juce::XmlElement xml("UNFASSBARMSOUND");
         xml.setAttribute("name", juce::String(UM_LEGACY[k].name));
         xml.setAttribute("version", 1);
+        swtd::reach::mark(xml);
         for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(um_param_info(i)->id, (double)v[(size_t)i]);
         auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(UM_LEGACY[k].name) + ".unfassbar");
         if (!f.existsAsFile())
@@ -375,7 +381,7 @@ void UmProcessor::loadUserPresets()
     std::vector<float> def((size_t)UM_NPARAM);
     um_preset_values(0, def.data());
     for (auto &f : files)
-        if (auto xml = juce::XmlDocument::parse(f)) {
+        if (auto xml = swtd::reach::upgraded(juce::XmlDocument::parse(f), ENV_REACH, isEnvAmount)) {
             if (!xml->hasTagName("UNFASSBARMSOUND")) continue;
             UserPreset u;
             u.name = xml->getStringAttribute("name", f.getFileNameWithoutExtension());
@@ -398,6 +404,7 @@ int UmProcessor::savePreset(const juce::String &name)
     juce::XmlElement xml("UNFASSBARMSOUND");
     xml.setAttribute("name", clean);
     xml.setAttribute("version", SOUND_VERSION);
+    swtd::reach::mark(xml);
     for (int i = 0; i < P_INSTRUMENT; i++) xml.setAttribute(um_param_info(i)->id, (double)value(i));
     auto folder = presetFolder();
     folder.createDirectory();
@@ -428,12 +435,13 @@ void UmProcessor::getStateInformation(juce::MemoryBlock &dest)
     xml->setAttribute("mpe", mpeOn.load());
     xml->setAttribute("uiPalette", uiPalette.load());
     xml->setAttribute("soundVersion", SOUND_VERSION);
+    swtd::reach::mark(*xml);
     copyXmlToBinary(*xml, dest);
 }
 
 void UmProcessor::setStateInformation(const void *data, int size)
 {
-    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    std::unique_ptr<juce::XmlElement> xml(swtd::reach::upgraded(getXmlFromBinary(data, size), ENV_REACH, isEnvAmount));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 1));
     mpeOn.store(xml->getBoolAttribute("mpe", false));
