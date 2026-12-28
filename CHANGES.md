@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The filter envelope now opens the filter all the way: with CUTOFF closed and the envelope amount at its end it used to stop short of the top, and from an open filter downwards it stopped short of closed. The lower half of the amount knob is as before, the upper half reaches further. Your projects and presets sound as they did. <!-- no-announce -->
 
 ## 2.1
 - LFOs: a new ASSIGN key on each. It opens a page in the display with everything that LFO can move - pitch, wave, cutoff, pan - one knob each. Turn it and you hear it at once.

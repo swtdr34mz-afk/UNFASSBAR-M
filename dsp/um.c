@@ -12,6 +12,7 @@
  * reaches the analogue filter's saturation from about level 75; the ASIC bug wraps the oscillators' sum when their
  * levels add up past 128. */
 #include "um.h"
+#include "EnvReach.h"
 #include "swtd_vcm.h"
 #include <math.h>
 #include "swtd_out.h"
@@ -699,7 +700,7 @@ static void voice_control(um_t *u, voice_t *v, float dtb)
     /* the analogue filter: cutoff in semitones (the hardware's scale: 50 is C6, 1046.5 Hz, where it rings at resonance
        80), its envelope by ENV AMT plus VELOCITY times the key's velocity, KEYTRACK 63 a full 1:1 about C3, the
        modulation, CC 74 around the knob */
-    float semis = P[P_CUTOFF] + 34.0f + vc[0].cutoff * 12.0f + (P[P_F_ENVAMT] + P[P_F_VELO] * v->vel) / 64.0f * 96.0f * fe +
+    float semis = P[P_CUTOFF] + 34.0f + vc[0].cutoff * 12.0f + ((P[P_F_ENVAMT] + P[P_F_VELO] * v->vel) / 64.0f * 96.0f + swtd_reach_more(&ENV_REACH, P[P_F_ENVAMT])) * fe +
                   P[P_F_KEY] / 63.0f * ((float)v->note - 60.0f) + P[P_F_MAMT] / 64.0f * 72.0f * src[(int)u->p[P_F_MSRC]] * ctl[(int)u->p[P_F_MCTRL]] +
                   (u->mpe && v->ch >= 2 ? v->mslide : u->bright - 0.5f) * 72.0f;   /* (MPE: the note's own slide) */
     float fhz = clampf(mtof(clampf(semis, 0.0f, 150.0f)), 10.0f, juce_min(21000.0f, 0.42f * u->osr));

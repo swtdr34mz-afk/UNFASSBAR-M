@@ -4,6 +4,7 @@
  * RESO 0-7, PULSE 8-15, SYNC 16-23, VOX 24-31, ORGAN 32-39, METAL 40-47, FM 48-55, PD 56-63, FOLD 64-71,
  * DIGITAL 72-79, STACK 80-87, COMB 88-95. Cutoff on the hardware's scale: 50 is C6 (1046.5 Hz). */
 #include "presets.h"
+#include "EnvReach.h"
 
 #define E { -1, 0 }
 #define O1(p) P_OSC(0, OP_##p)
@@ -201,6 +202,8 @@ void um_legacy_values(int i, float *out)
     for (int p = 0; p < UM_NPARAM; p++) out[p] = (float)um_param_info(p)->def;
     if (i < 0 || i >= UM_NLEGACY) return;
     for (const um_set_t *s = UM_LEGACY[i].set; s->p >= 0; s++) out[s->p] = s->v;
+    /* (made with the envelope's shorter reach: the same sound on the longer one) */
+    out[P_F_ENVAMT] = swtd_reach_upgrade(&ENV_REACH, out[P_F_ENVAMT]);
 }
 
 /* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (WELLENSALAT PAD pad, WAVE PIANO poly, RESO BASS bass) -
