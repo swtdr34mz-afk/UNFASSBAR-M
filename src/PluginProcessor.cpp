@@ -203,7 +203,7 @@ void UmProcessor::handleMidi(const juce::MidiMessage &m)
         else if (cc == 64) um_sustain(engine, v >= 64);
         else if (cc == 74 && mpeOn.load() && ch >= 2) um_slide(engine, ch, mpeSlide.map((float)v / 127.0f));   /* (MPE slide: that note's) */
         else if (cc == 74) um_brightness(engine, (float)v / 127.0f);   /* (around the cutoff knob: never holds it) */
-        else if (cc == 121) { um_bend(engine, 0); um_modwheel(engine, 0); um_pressure(engine, 0); um_brightness(engine, 0.5f); }
+        else if (cc == 121) { um_bend(engine, 0); um_modwheel(engine, 0); um_pressure(engine, 0); um_brightness(engine, 0.5f); um_sustain(engine, 0); }
         else if (cc == 120 || cc == 123) um_all_off(engine);
     } else if (m.isAllNotesOff()) um_all_off(engine);
 }
